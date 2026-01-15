@@ -507,17 +507,56 @@ function initializeHeatingCalcUI() {
         heatTransferContainer.innerHTML = createHeatTransferUI();
     }
 
+    // Вставляем блок выбора параметров радиатора
+    const radiatorContainer = document.getElementById('radiator-params-container');
+    if (radiatorContainer) {
+        radiatorContainer.innerHTML = createRadiatorSelectorUI();
+    } else {
+        // Fallback: добавляем после heat-transfer-container
+        const heatTransfer = document.querySelector('.heat-transfer-coeffs');
+        if (heatTransfer && heatTransfer.parentNode) {
+            const radiatorDiv = document.createElement('div');
+            radiatorDiv.id = 'radiator-params-container';
+            radiatorDiv.innerHTML = createRadiatorSelectorUI();
+            heatTransfer.parentNode.insertBefore(radiatorDiv, heatTransfer.nextSibling);
+        }
+    }
+
     // Находим место для вставки спецификации (в блоке results)
     const resultsContent = document.getElementById('resultsContent');
     if (resultsContent) {
         // Создаём контейнер для спецификации
         const specDiv = document.createElement('div');
         specDiv.id = 'powerSpecificationContainer';
-        specDiv.innerHTML = createPowerSpecificationUI();
+        specDiv.innerHTML = createRadiatorSpecificationUI();
         resultsContent.appendChild(specDiv);
     }
 
-    console.log('HeatingCalc UI initialized');
+    console.log('HeatingCalc UI initialized with radiator sizing');
+}
+
+/**
+ * Создаёт HTML-блок для вывода спецификации радиаторов — Apple Style
+ */
+function createRadiatorSpecificationUI() {
+    return `
+    <div class="radiator-specification"
+         style="background: #fafafa; border-radius: 12px; padding: 20px 24px; margin-top: 20px; border: 1px solid #e5e5e5;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <h3 style="color: #1d1d1f; margin: 0; font-size: 15px; font-weight: 600;">
+                Спецификация радиаторов (Стадия «П»)
+            </h3>
+            <button onclick="exportRadiatorSpecification()"
+                    style="background: #1d1d1f; color: #fff; padding: 8px 16px; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; font-family: inherit; transition: opacity 0.2s;"
+                    onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">
+                Экспорт спецификации
+            </button>
+        </div>
+        <div id="powerSpecContent" style="font-family: 'SF Mono', 'Consolas', 'Monaco', monospace; font-size: 13px; white-space: pre-wrap; background: #fff; padding: 16px; border-radius: 8px; max-height: 400px; overflow-y: auto; border: 1px solid #e5e5e5; color: #1d1d1f;">
+            Нажмите "Рассчитать" для получения спецификации...
+        </div>
+    </div>
+    `;
 }
 
 /**
@@ -560,6 +599,366 @@ function createHeatTransferUI() {
     `;
 }
 
+// ========== РАСЧЁТ С ПОДБОРОМ ТИПОРАЗМЕРА РАДИАТОРА ==========
+
+/**
+ * Глобальные настройки подбора радиаторов
+ */
+let radiatorSelectionParams = {
+    targetType: 22,       // Предпочтительный тип (22, 21, 11, 10, 33)
+    targetHeight: 500,    // Предпочтительная высота (300, 500, 600, 900)
+    autoSelect: false     // Автоматический подбор оптимального типоразмера
+};
+
+/**
+ * Расчёт спецификации с конкретными типоразмерами радиаторов
+ * Использует calculateRadiatorSize() для подбора длины
+ *
+ * @returns {object} - Спецификация с типоразмерами радиаторов
+ */
+function calculateBuildingRadiatorsSpec() {
+    if (typeof sectionsData === 'undefined') return null;
+    if (typeof calculateRadiatorSize !== 'function') {
+        console.warn('Функция calculateRadiatorSize недоступна');
+        return calculateBuildingDevicesSpec(); // Fallback
+    }
+
+    const allRadiators = [];
+    const sectionResults = {};
+
+    // Получаем параметры окон
+    const windowWidth = parseFloat(document.getElementById('globalWindowWidth')?.value) ||
+                        globalWindowsParams?.windowWidth || 1.5;
+    const windowHeight = parseFloat(document.getElementById('globalWindowHeight')?.value) ||
+                         globalWindowsParams?.windowHeight || 1.5;
+    const windowsCount = parseInt(document.getElementById('globalWindowsCount')?.value) ||
+                         globalWindowsParams?.windowsCount || 1;
+
+    // Получаем параметры подбора радиаторов
+    const targetType = parseInt(document.getElementById('radiatorType')?.value) ||
+                       radiatorSelectionParams.targetType;
+    const targetHeight = parseInt(document.getElementById('radiatorHeight')?.value) ||
+                         radiatorSelectionParams.targetHeight;
+
+    // Температурный режим системы
+    const t_supply = parseFloat(document.getElementById('t_supply')?.value) || 85;
+    const t_return = parseFloat(document.getElementById('t_return')?.value) || 60;
+    const t_room = parseFloat(document.getElementById('t_inside_calc')?.value) || 20;
+
+    const tempOptions = { t_supply, t_return, t_room };
+
+    for (let s in sectionsData) {
+        const section = sectionsData[s];
+        const floors = section.floors || 0;
+        const floorResults = {};
+
+        for (let floor = 1; floor <= floors; floor++) {
+            const isFirstFloor = floor === 1;
+            const isTopFloor = floor === floors;
+            const apartmentsCount = section.apartments?.[floor] || 0;
+            const floorArea = section.floorAreas?.[floor] || 0;
+
+            // Высота этажа
+            const floorHeight = isFirstFloor
+                ? (parseFloat(document.getElementById('firstFloorHeight')?.value) || 3.3)
+                : (parseFloat(document.getElementById('floorHeight')?.value) || 2.8);
+
+            // Расчёт теплопотерь
+            const heatLoss = calculateFloorHeatLossPhysical({
+                floorArea: floorArea,
+                floorHeight: floorHeight,
+                windowWidth: windowWidth,
+                windowHeight: windowHeight,
+                windowsCount: windowsCount,
+                apartmentsCount: apartmentsCount,
+                isFirstFloor: isFirstFloor,
+                isTopFloor: isTopFloor,
+                facadeLengthPerApt: 6
+            });
+
+            // Требуемая мощность на один прибор
+            const requiredPowerKW = heatLoss.powerPerDeviceW / 1000;
+
+            // Подбор радиатора
+            const radiator = calculateRadiatorSize(requiredPowerKW, targetType, targetHeight, tempOptions);
+
+            floorResults[floor] = {
+                ...heatLoss,
+                radiator: radiator,
+                radiatorLabel: radiator.success ? radiator.label : `Мощность ${Math.ceil(heatLoss.powerPerDeviceW / 100) * 100} Вт`
+            };
+
+            // Добавляем радиаторы в общий список
+            const devicesOnFloor = heatLoss.devicesCount || (apartmentsCount * windowsCount);
+            for (let i = 0; i < devicesOnFloor; i++) {
+                allRadiators.push({
+                    section: s,
+                    floor: floor,
+                    ...radiator,
+                    requiredPowerW: heatLoss.powerPerDeviceW,
+                    windowType: heatLoss.windowType
+                });
+            }
+        }
+
+        sectionResults[s] = {
+            floors: floorResults,
+            totalDevices: Object.values(floorResults).reduce((sum, f) => sum + (f.devicesCount || 0), 0)
+        };
+    }
+
+    // Группировка по типоразмеру
+    const grouped = typeof groupRadiatorsBySize === 'function'
+        ? groupRadiatorsBySize(allRadiators)
+        : groupRadiatorsManual(allRadiators);
+
+    // Подсчёт предупреждений
+    const warnings = allRadiators.filter(r => r.needsSplit).length;
+
+    // Суммарная мощность
+    const totalActualPowerW = allRadiators
+        .filter(r => r.success)
+        .reduce((sum, r) => sum + (r.actualPowerW || 0), 0);
+
+    return {
+        sections: sectionResults,
+        radiators: allRadiators,
+        grouped: grouped,
+        summary: {
+            totalDevices: allRadiators.length,
+            totalActualPowerW: totalActualPowerW,
+            totalActualPowerKw: totalActualPowerW / 1000,
+            uniqueSizes: grouped.length,
+            warningsCount: warnings
+        },
+        params: {
+            targetType,
+            targetHeight,
+            tempRegime: tempOptions
+        }
+    };
+}
+
+/**
+ * Ручная группировка радиаторов (fallback)
+ */
+function groupRadiatorsManual(radiators) {
+    const groups = {};
+    for (const rad of radiators) {
+        if (!rad.success) continue;
+        const key = rad.label;
+        if (!groups[key]) {
+            groups[key] = { ...rad, count: 0, warnings: [] };
+        }
+        groups[key].count++;
+        if (rad.warning) groups[key].warnings.push(rad.warning);
+    }
+    return Object.values(groups);
+}
+
+/**
+ * Обновление отображения спецификации радиаторов
+ * Показывает конкретные типоразмеры: "Радиатор стальной тип 22 500x1200"
+ */
+function updateRadiatorSpecificationDisplay() {
+    const specContent = document.getElementById('powerSpecContent');
+    if (!specContent) return;
+
+    const result = calculateBuildingRadiatorsSpec();
+    if (!result || result.radiators.length === 0) {
+        specContent.innerHTML = '<p style="color: #86868b;">Заполните данные секций для расчёта спецификации</p>';
+        return;
+    }
+
+    let html = '';
+
+    // Параметры расчёта
+    const { targetType, targetHeight, tempRegime } = result.params;
+    const actualDeltaT = ((tempRegime.t_supply + tempRegime.t_return) / 2) - tempRegime.t_room;
+
+    html += `<div style="margin-bottom: 16px; padding: 12px 14px; background: #f5f5f7; border-radius: 8px; border: 1px solid #e5e5e5;">
+        <strong style="color: #1d1d1f;">Параметры подбора:</strong><br>
+        <span style="color: #86868b;">Тип: ${targetType}, Высота: ${targetHeight}мм, Режим: ${tempRegime.t_supply}/${tempRegime.t_return}/${tempRegime.t_room}°C (ΔT=${actualDeltaT.toFixed(1)}K)</span>
+    </div>`;
+
+    // Таблица радиаторов по типоразмерам
+    html += `<table style="width: 100%; border-collapse: collapse; margin-bottom: 16px;">
+        <thead>
+            <tr style="background: #1d1d1f; color: #fff;">
+                <th style="padding: 10px 12px; text-align: left; font-weight: 500; font-size: 13px;">Наименование</th>
+                <th style="padding: 10px 12px; text-align: center; font-weight: 500; font-size: 13px;">Мощность</th>
+                <th style="padding: 10px 12px; text-align: center; font-weight: 500; font-size: 13px;">Кол-во</th>
+            </tr>
+        </thead>
+        <tbody>`;
+
+    result.grouped.forEach((group, index) => {
+        const bgColor = index % 2 === 0 ? '#fafafa' : '#fff';
+        const warningIcon = group.warnings?.length > 0 ? ' ⚠️' : '';
+        html += `
+            <tr style="background: ${bgColor};">
+                <td style="padding: 10px 12px; border-bottom: 1px solid #e5e5e5; font-weight: 600; color: #1d1d1f; font-size: 13px;">
+                    ${group.label}${warningIcon}
+                </td>
+                <td style="padding: 10px 12px; border-bottom: 1px solid #e5e5e5; text-align: center; color: #86868b; font-size: 13px;">
+                    ${group.actualPowerW} Вт
+                </td>
+                <td style="padding: 10px 12px; border-bottom: 1px solid #e5e5e5; text-align: center; font-weight: 600; color: #1d1d1f; font-size: 13px;">
+                    ${group.count} шт.
+                </td>
+            </tr>`;
+    });
+
+    html += `</tbody></table>`;
+
+    // Итоги
+    html += `<div style="padding: 14px 16px; background: #1d1d1f; color: #fff; border-radius: 10px; margin-bottom: 16px;">
+        <strong style="font-size: 14px;">ИТОГО:</strong><br>
+        <span style="color: #d1d1d6;">• Всего приборов: <strong style="color: #fff;">${result.summary.totalDevices} шт.</strong></span><br>
+        <span style="color: #d1d1d6;">• Суммарная мощность: <strong style="color: #fff;">${result.summary.totalActualPowerKw.toFixed(2)} кВт</strong></span><br>
+        <span style="color: #d1d1d6;">• Уникальных типоразмеров: ${result.summary.uniqueSizes}</span>
+        ${result.summary.warningsCount > 0 ? `<br><span style="color: #ffcc00;">⚠️ Требуется разделение: ${result.summary.warningsCount} позиций</span>` : ''}
+    </div>`;
+
+    specContent.innerHTML = html;
+}
+
+/**
+ * Экспорт спецификации радиаторов с типоразмерами
+ * Формат: "Радиатор стальной тип [X] [Высота]x[Длина]"
+ */
+function exportRadiatorSpecification() {
+    const result = calculateBuildingRadiatorsSpec();
+    if (!result || result.radiators.length === 0) {
+        alert('Нет данных для экспорта. Заполните данные секций.');
+        return;
+    }
+
+    const { targetType, targetHeight, tempRegime } = result.params;
+    const actualDeltaT = ((tempRegime.t_supply + tempRegime.t_return) / 2) - tempRegime.t_room;
+
+    let text = '═══════════════════════════════════════════════════════════════\n';
+    text += '       СПЕЦИФИКАЦИЯ РАДИАТОРОВ ОТОПЛЕНИЯ (Стадия «П»)\n';
+    text += '═══════════════════════════════════════════════════════════════\n\n';
+
+    text += '▌ ПАРАМЕТРЫ ПОДБОРА:\n';
+    text += `  • Тип радиатора: ${targetType}\n`;
+    text += `  • Высота радиатора: ${targetHeight} мм\n`;
+    text += `  • Температурный режим: ${tempRegime.t_supply}/${tempRegime.t_return}/${tempRegime.t_room}°C\n`;
+    text += `  • Температурный напор ΔT: ${actualDeltaT.toFixed(1)} K\n\n`;
+
+    text += '───────────────────────────────────────────────────────────────\n';
+    text += '▌ СПЕЦИФИКАЦИЯ РАДИАТОРОВ:\n';
+    text += '───────────────────────────────────────────────────────────────\n\n';
+
+    text += '  № │ Наименование                              │ Мощность │ Кол-во\n';
+    text += '────┼───────────────────────────────────────────┼──────────┼────────\n';
+
+    result.grouped.forEach((group, index) => {
+        const num = String(index + 1).padStart(2);
+        const name = group.label.padEnd(41);
+        const power = `${group.actualPowerW} Вт`.padStart(8);
+        const count = `${group.count} шт.`.padStart(6);
+        const warn = group.warnings?.length > 0 ? ' ⚠' : '';
+        text += `  ${num} │ ${name} │ ${power} │ ${count}${warn}\n`;
+    });
+
+    text += '\n───────────────────────────────────────────────────────────────\n';
+    text += '▌ ИТОГО:\n';
+    text += '───────────────────────────────────────────────────────────────\n';
+    text += `  • Всего приборов: ${result.summary.totalDevices} шт.\n`;
+    text += `  • Суммарная мощность: ${result.summary.totalActualPowerKw.toFixed(2)} кВт\n`;
+    text += `  • Уникальных типоразмеров: ${result.summary.uniqueSizes}\n`;
+
+    if (result.summary.warningsCount > 0) {
+        text += `\n  ⚠ ВНИМАНИЕ: ${result.summary.warningsCount} позиций требуют разделения на 2 прибора\n`;
+    }
+
+    text += '\n═══════════════════════════════════════════════════════════════\n';
+
+    // Скачиваем файл
+    const blob = new Blob([text], { type: 'text/plain; charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Спецификация_радиаторов_${new Date().toISOString().slice(0,10)}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+
+/**
+ * Создаёт HTML-блок для выбора типа и высоты радиатора — Apple Style
+ */
+function createRadiatorSelectorUI() {
+    return `
+    <div class="radiator-selector"
+         style="background: #fafafa; border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; border: 1px solid #e5e5e5;">
+        <h3 style="color: #1d1d1f; margin-bottom: 16px; font-size: 15px; font-weight: 600;">
+            Параметры подбора радиаторов
+        </h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <label style="color: #86868b; font-weight: 500; white-space: nowrap; font-size: 13px;">Тип:</label>
+                <select id="radiatorType" onchange="updateRadiatorAndRecalc()"
+                        style="padding: 8px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 14px; font-family: inherit; background: #fff;">
+                    <option value="10">Тип 10</option>
+                    <option value="11">Тип 11</option>
+                    <option value="21">Тип 21</option>
+                    <option value="22" selected>Тип 22</option>
+                    <option value="33">Тип 33</option>
+                </select>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <label style="color: #86868b; font-weight: 500; white-space: nowrap; font-size: 13px;">Высота:</label>
+                <select id="radiatorHeight" onchange="updateRadiatorAndRecalc()"
+                        style="padding: 8px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 14px; font-family: inherit; background: #fff;">
+                    <option value="300">300 мм</option>
+                    <option value="500" selected>500 мм</option>
+                    <option value="600">600 мм</option>
+                    <option value="900">900 мм</option>
+                </select>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <label style="color: #86868b; font-weight: 500; white-space: nowrap; font-size: 13px;">t<sub>подачи</sub>:</label>
+                <input type="number" id="t_supply" value="85" step="1" min="50" max="95"
+                       oninput="updateRadiatorAndRecalc()"
+                       style="width: 60px; padding: 8px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 14px; font-family: inherit;">
+                <span style="color: #86868b; font-size: 13px;">°C</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <label style="color: #86868b; font-weight: 500; white-space: nowrap; font-size: 13px;">t<sub>обратки</sub>:</label>
+                <input type="number" id="t_return" value="60" step="1" min="40" max="80"
+                       oninput="updateRadiatorAndRecalc()"
+                       style="width: 60px; padding: 8px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 14px; font-family: inherit;">
+                <span style="color: #86868b; font-size: 13px;">°C</span>
+            </div>
+        </div>
+        <div style="margin-top: 12px; padding: 10px 14px; background: #fff; border-radius: 8px; font-size: 12px; color: #86868b; border: 1px solid #f0f0f0;">
+            <strong style="color: #1d1d1f;">Формула:</strong> L = Q / (q × (ΔT/50)^1.3), где q — удельная теплоотдача (Вт/м)
+        </div>
+    </div>
+    `;
+}
+
+/**
+ * Обработчик изменения параметров радиатора
+ */
+function updateRadiatorAndRecalc() {
+    // Обновляем глобальные параметры
+    radiatorSelectionParams.targetType = parseInt(document.getElementById('radiatorType')?.value) || 22;
+    radiatorSelectionParams.targetHeight = parseInt(document.getElementById('radiatorHeight')?.value) || 500;
+
+    // Пересчитываем
+    if (typeof autoCalculate === 'function') {
+        autoCalculate();
+    }
+
+    // Обновляем спецификацию
+    updateRadiatorSpecificationDisplay();
+}
+
 // Инициализация после загрузки DOM
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initializeHeatingCalcUI);
@@ -584,5 +983,6 @@ window.onCalculationComplete = function() {
     if (typeof originalAutoCalculateComplete === 'function') {
         originalAutoCalculateComplete();
     }
-    updatePowerSpecificationDisplay();
+    // Используем новую функцию с подбором типоразмеров радиаторов
+    updateRadiatorSpecificationDisplay();
 };

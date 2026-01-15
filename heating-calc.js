@@ -54,6 +54,71 @@ const NOMINAL_CONDITIONS = {
 // ========== ШАГ ОКРУГЛЕНИЯ МОЩНОСТИ ==========
 const POWER_STEP = 100; // Вт — шаг округления для спецификации
 
+// ========== УДЕЛЬНАЯ ТЕПЛООТДАЧА РАДИАТОРОВ (Вт/м при ΔT=50K, EN 442: 75/65/20) ==========
+/**
+ * Таблица удельной теплоотдачи стальных панельных радиаторов
+ * Значения в Вт на погонный метр длины при номинальных условиях (75/65/20)
+ *
+ * Типы:
+ *   10 — однорядный без конвектора
+ *   11 — однорядный с одним конвектором
+ *   21 — двухрядный с одним конвектором
+ *   22 — двухрядный с двумя конвекторами
+ *   33 — трёхрядный с тремя конвекторами
+ */
+const RADIATOR_SPECIFIC_POWER = {
+    // Тип 10 (однорядный без конвектора)
+    10: {
+        300: 320,   // Вт/м
+        500: 510,   // Вт/м
+        600: 590,   // Вт/м
+        900: 840    // Вт/м
+    },
+    // Тип 11 (однорядный с конвектором)
+    11: {
+        300: 460,   // Вт/м
+        500: 820,   // Вт/м — базовое значение
+        600: 950,   // Вт/м
+        900: 1350   // Вт/м
+    },
+    // Тип 21 (двухрядный с одним конвектором)
+    21: {
+        300: 590,   // Вт/м
+        500: 1050,  // Вт/м — указано в ТЗ
+        600: 1220,  // Вт/м
+        900: 1730   // Вт/м
+    },
+    // Тип 22 (двухрядный с двумя конвекторами)
+    22: {
+        300: 750,   // Вт/м
+        500: 1350,  // Вт/м — указано в ТЗ
+        600: 1570,  // Вт/м
+        900: 2230   // Вт/м
+    },
+    // Тип 33 (трёхрядный с тремя конвекторами)
+    33: {
+        300: 1020,  // Вт/м
+        500: 1850,  // Вт/м
+        600: 2150,  // Вт/м
+        900: 3050   // Вт/м
+    }
+};
+
+// Доступные типы и высоты радиаторов
+const RADIATOR_TYPES = [10, 11, 21, 22, 33];
+const RADIATOR_HEIGHTS = [300, 500, 600, 900];
+
+// Ограничения по длине радиатора
+const RADIATOR_LENGTH_CONSTRAINTS = {
+    min: 0.4,       // Минимальная длина, м
+    max: 3.0,       // Максимальная длина, м
+    step: 0.1,      // Шаг округления, м (100 мм)
+    warnAbove: 2.5  // Предупреждение о разделении при длине больше, м
+};
+
+// Показатель степени для пересчёта мощности по температурному напору
+const RADIATOR_EXPONENT_N = 1.3;
+
 /**
  * Округление мощности ВВЕРХ до ближайшего шага (по умолчанию 100 Вт)
  * @param {number} powerW - Мощность в Вт
@@ -62,6 +127,310 @@ const POWER_STEP = 100; // Вт — шаг округления для спец�
  */
 function roundPowerUp(powerW, step = POWER_STEP) {
     return Math.ceil(powerW / step) * step;
+}
+
+/**
+ * Округление длины радиатора ВВЕРХ с шагом 100 мм
+ * @param {number} lengthM - Длина в метрах
+ * @param {number} step - Шаг округления в метрах (по умолчанию 0.1)
+ * @returns {number} - Округлённая длина в метрах
+ */
+function roundLengthUp(lengthM, step = RADIATOR_LENGTH_CONSTRAINTS.step) {
+    return Math.ceil(lengthM / step) * step;
+}
+
+/**
+ * Получение удельной теплоотдачи радиатора (Вт/м)
+ * @param {number} type - Тип радиатора (10, 11, 21, 22, 33)
+ * @param {number} height - Высота в мм (300, 500, 600, 900)
+ * @returns {number|null} - Удельная теплоотдача в Вт/м или null если не найдено
+ */
+function getSpecificPower(type, height) {
+    if (!RADIATOR_SPECIFIC_POWER[type]) {
+        console.warn(`Тип радиатора ${type} не найден в таблице`);
+        return null;
+    }
+    if (!RADIATOR_SPECIFIC_POWER[type][height]) {
+        console.warn(`Высота ${height}мм не найдена для типа ${type}`);
+        return null;
+    }
+    return RADIATOR_SPECIFIC_POWER[type][height];
+}
+
+/**
+ * Корректировка мощности по температурному напору ΔT
+ * Формула: Q = Q_nom × (ΔT / 70)^n, где n = 1.3
+ *
+ * @param {number} nominalPowerW - Номинальная мощность при ΔT=50K (EN 442), Вт
+ * @param {number} actualDeltaT - Фактический температурный напор, K
+ * @param {number} nominalDeltaT - Номинальный температурный напор (по умолчанию 50K для EN 442)
+ * @returns {number} - Скорректированная мощность, Вт
+ */
+function adjustPowerByDeltaT(nominalPowerW, actualDeltaT, nominalDeltaT = 50) {
+    if (actualDeltaT <= 0 || nominalDeltaT <= 0) {
+        return 0;
+    }
+    // Q = Q_nom × (ΔT_факт / ΔT_ном)^n
+    const factor = Math.pow(actualDeltaT / nominalDeltaT, RADIATOR_EXPONENT_N);
+    return nominalPowerW * factor;
+}
+
+/**
+ * Расчёт фактического температурного напора системы отопления
+ * ΔT = (t_подачи + t_обратки) / 2 - t_помещения
+ *
+ * @param {number} t_supply - Температура подачи, °C (по умолчанию 85)
+ * @param {number} t_return - Температура обратки, °C (по умолчанию 60)
+ * @param {number} t_room - Температура в помещении, °C (по умолчанию 20)
+ * @returns {number} - Температурный напор, K
+ */
+function calculateDeltaT(t_supply = 85, t_return = 60, t_room = 20) {
+    return ((t_supply + t_return) / 2) - t_room;
+}
+
+/**
+ * Подбор размера радиатора по требуемой мощности
+ *
+ * Алгоритм:
+ * 1. Получить удельную теплоотдачу для типа и высоты
+ * 2. Скорректировать по фактическому ΔT (если отличается от номинального)
+ * 3. Рассчитать длину: L = Q_требуемая / q_удельная
+ * 4. Округлить длину вверх с шагом 100 мм
+ * 5. Ограничить длину диапазоном [0.4м, 3.0м]
+ * 6. Добавить предупреждение при длине > 2.5м
+ *
+ * @param {number} requiredPowerKW - Требуемая мощность, кВт
+ * @param {number} targetType - Тип радиатора (10, 11, 21, 22, 33)
+ * @param {number} targetHeight - Высота радиатора, мм (300, 500, 600, 900)
+ * @param {object} [options] - Дополнительные параметры
+ * @param {number} [options.t_supply=85] - Температура подачи, °C
+ * @param {number} [options.t_return=60] - Температура обратки, °C
+ * @param {number} [options.t_room=20] - Температура в помещении, °C
+ * @returns {object} - Результат подбора
+ */
+function calculateRadiatorSize(requiredPowerKW, targetType, targetHeight, options = {}) {
+    const {
+        t_supply = heatingSystemParams.t_supply,
+        t_return = heatingSystemParams.t_return,
+        t_room = heatingSystemParams.t_room
+    } = options;
+
+    const requiredPowerW = requiredPowerKW * 1000;
+
+    // Получаем номинальную удельную теплоотдачу (при ΔT=50K)
+    const nominalSpecificPower = getSpecificPower(targetType, targetHeight);
+    if (!nominalSpecificPower) {
+        return {
+            success: false,
+            error: `Комбинация тип ${targetType} / высота ${targetHeight}мм не поддерживается`,
+            type: targetType,
+            height: targetHeight
+        };
+    }
+
+    // Расчёт фактического температурного напора
+    const nominalDeltaT = NOMINAL_CONDITIONS.deltaT; // 50K (EN 442: 75/65/20)
+    const actualDeltaT = calculateDeltaT(t_supply, t_return, t_room);
+
+    // Корректируем удельную теплоотдачу по фактическому ΔT
+    const correctedSpecificPower = adjustPowerByDeltaT(nominalSpecificPower, actualDeltaT, nominalDeltaT);
+
+    if (correctedSpecificPower <= 0) {
+        return {
+            success: false,
+            error: 'Некорректный температурный режим системы',
+            type: targetType,
+            height: targetHeight
+        };
+    }
+
+    // Расчёт длины: L = Q / q
+    const rawLengthM = requiredPowerW / correctedSpecificPower;
+
+    // Округление вверх с шагом 100 мм
+    let roundedLengthM = roundLengthUp(rawLengthM);
+
+    // Применяем ограничения
+    const { min, max, warnAbove } = RADIATOR_LENGTH_CONSTRAINTS;
+    let warning = null;
+    let needsSplit = false;
+
+    if (roundedLengthM < min) {
+        roundedLengthM = min;
+    }
+
+    if (roundedLengthM > max) {
+        roundedLengthM = max;
+        needsSplit = true;
+        warning = `Требуется разделение на ${Math.ceil(rawLengthM / max)} прибора`;
+    } else if (roundedLengthM > warnAbove) {
+        warning = 'Требуется разделение на 2 прибора';
+        needsSplit = true;
+    }
+
+    // Расчёт фактической мощности подобранного радиатора
+    const actualPowerW = Math.round(roundedLengthM * correctedSpecificPower);
+    const actualPowerKW = actualPowerW / 1000;
+
+    // Форматирование наименования
+    const lengthMM = Math.round(roundedLengthM * 1000);
+    const label = `Радиатор стальной тип ${targetType} ${targetHeight}x${lengthMM}`;
+
+    return {
+        success: true,
+        // Входные параметры
+        requiredPowerKW,
+        requiredPowerW,
+        type: targetType,
+        height: targetHeight,
+        // Расчётные параметры
+        nominalSpecificPower,          // Вт/м при ΔT=50K
+        correctedSpecificPower: Math.round(correctedSpecificPower), // Вт/м при фактическом ΔT
+        actualDeltaT: Math.round(actualDeltaT * 10) / 10,
+        nominalDeltaT,
+        deltaT_correction: Math.round((actualDeltaT / nominalDeltaT) * 100) / 100,
+        // Результат
+        rawLengthM: Math.round(rawLengthM * 1000) / 1000,
+        lengthM: roundedLengthM,
+        lengthMM,
+        actualPowerW,
+        actualPowerKW,
+        powerReserve: Math.round((actualPowerW / requiredPowerW - 1) * 100), // % запаса
+        // Форматированный вывод
+        label,
+        // Предупреждения
+        warning,
+        needsSplit,
+        // Температурный режим
+        tempRegime: { t_supply, t_return, t_room }
+    };
+}
+
+/**
+ * Автоподбор оптимального радиатора для требуемой мощности
+ * Перебирает типы и высоты, выбирая наиболее компактный вариант
+ *
+ * @param {number} requiredPowerKW - Требуемая мощность, кВт
+ * @param {object} [preferences] - Предпочтения
+ * @param {number[]} [preferences.preferredTypes] - Предпочтительные типы (по умолчанию [22, 21, 11])
+ * @param {number[]} [preferences.preferredHeights] - Предпочтительные высоты (по умолчанию [500, 300])
+ * @param {number} [preferences.maxLength] - Макс. допустимая длина, м (по умолчанию 2.5)
+ * @param {object} [options] - Параметры температурного режима
+ * @returns {object} - Оптимальный вариант или список альтернатив
+ */
+function selectOptimalRadiator(requiredPowerKW, preferences = {}, options = {}) {
+    const {
+        preferredTypes = [22, 21, 11],
+        preferredHeights = [500, 300],
+        maxLength = 2.5
+    } = preferences;
+
+    const candidates = [];
+
+    // Перебираем предпочтительные комбинации
+    for (const type of preferredTypes) {
+        for (const height of preferredHeights) {
+            const result = calculateRadiatorSize(requiredPowerKW, type, height, options);
+
+            if (result.success && result.lengthM <= maxLength) {
+                candidates.push({
+                    ...result,
+                    score: calculateRadiatorScore(result, preferences)
+                });
+            }
+        }
+    }
+
+    // Сортируем по оценке (меньше — лучше)
+    candidates.sort((a, b) => a.score - b.score);
+
+    if (candidates.length === 0) {
+        // Если не нашли подходящий, пробуем с разделением
+        const fallback = calculateRadiatorSize(requiredPowerKW, 22, 500, options);
+        return {
+            success: false,
+            message: 'Не найден радиатор в заданных ограничениях',
+            fallback,
+            suggestion: fallback.needsSplit
+                ? `Рекомендуется установка ${Math.ceil(fallback.rawLengthM / maxLength)} приборов`
+                : null
+        };
+    }
+
+    return {
+        success: true,
+        optimal: candidates[0],
+        alternatives: candidates.slice(1, 3)
+    };
+}
+
+/**
+ * Оценка радиатора для сортировки (меньше — лучше)
+ */
+function calculateRadiatorScore(radiator, preferences = {}) {
+    let score = 0;
+
+    // Штраф за длину (предпочитаем короче)
+    score += radiator.lengthM * 10;
+
+    // Штраф за избыточный запас мощности
+    score += Math.abs(radiator.powerReserve) * 0.1;
+
+    // Бонус за предпочтительный тип
+    const typeIndex = (preferences.preferredTypes || []).indexOf(radiator.type);
+    if (typeIndex >= 0) {
+        score -= (3 - typeIndex) * 2;
+    }
+
+    // Бонус за предпочтительную высоту
+    const heightIndex = (preferences.preferredHeights || []).indexOf(radiator.height);
+    if (heightIndex >= 0) {
+        score -= (2 - heightIndex) * 1.5;
+    }
+
+    return score;
+}
+
+/**
+ * Групировка радиаторов по типоразмеру для спецификации
+ * Формат: "Радиатор стальной тип [X] [Высота]x[Длина]"
+ *
+ * @param {object[]} radiators - Массив результатов calculateRadiatorSize
+ * @returns {object[]} - Сгруппированные радиаторы с количеством
+ */
+function groupRadiatorsBySize(radiators) {
+    if (!radiators || radiators.length === 0) return [];
+
+    const groups = {};
+
+    for (const rad of radiators) {
+        if (!rad.success) continue;
+
+        const key = `${rad.type}_${rad.height}_${rad.lengthMM}`;
+        if (!groups[key]) {
+            groups[key] = {
+                type: rad.type,
+                height: rad.height,
+                lengthMM: rad.lengthMM,
+                lengthM: rad.lengthM,
+                label: rad.label,
+                actualPowerW: rad.actualPowerW,
+                count: 0,
+                warnings: []
+            };
+        }
+        groups[key].count++;
+        if (rad.warning && !groups[key].warnings.includes(rad.warning)) {
+            groups[key].warnings.push(rad.warning);
+        }
+    }
+
+    return Object.values(groups).sort((a, b) => {
+        // Сортировка: тип → высота → длина
+        if (a.type !== b.type) return a.type - b.type;
+        if (a.height !== b.height) return a.height - b.height;
+        return a.lengthMM - b.lengthMM;
+    });
 }
 
 /**
