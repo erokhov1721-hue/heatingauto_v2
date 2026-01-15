@@ -1,0 +1,3292 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Многосекционный калькулятор отопления</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <style>
+        /* ========== APPLE MUSIC STYLE ========== */
+        :root {
+            --white: #ffffff;
+            --bg-primary: #f5f5f7;
+            --bg-secondary: #ffffff;
+            --bg-tertiary: #fafafa;
+            --border-color: #e5e5e5;
+            --border-light: #f0f0f0;
+            --text-primary: #1d1d1f;
+            --text-secondary: #86868b;
+            --text-tertiary: #6e6e73;
+            --accent: #1d1d1f;
+            --accent-hover: #424245;
+            --success: #34c759;
+            --danger: #ff3b30;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.06);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+            --shadow-lg: 0 8px 24px rgba(0,0,0,0.12);
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --transition: all 0.2s ease;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 24px;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        .main-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: var(--bg-secondary);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            overflow: hidden;
+        }
+
+        /* Header */
+        .header {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            padding: 32px 40px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            margin-bottom: 6px;
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 15px;
+            font-weight: 400;
+        }
+
+        /* Control Panel */
+        .control-panel {
+            padding: 32px 40px;
+            background: var(--bg-secondary);
+        }
+
+        .control-panel h2 {
+            color: var(--text-primary);
+            font-size: 22px;
+            font-weight: 600;
+            letter-spacing: -0.3px;
+            margin-bottom: 24px;
+        }
+
+        /* Сворачиваемые разделы */
+        .section-collapsible {
+            margin-bottom: 24px;
+        }
+
+        .section-header {
+            user-select: none;
+        }
+
+        .section-header:hover {
+            opacity: 0.9;
+        }
+
+        .section-content {
+            padding: 8px 0;
+        }
+
+        /* Блоки параметров */
+        .climate-info, .source-params, .system-params, .heat-load-params,
+        .apartments-area-params, .climate-params, .heat-transfer-coeffs {
+            background: var(--bg-tertiary) !important;
+            border: 1px solid var(--border-color) !important;
+            border-radius: var(--radius-md) !important;
+            padding: 20px 24px !important;
+            margin-bottom: 16px !important;
+            border-left: none !important;
+        }
+
+        .climate-info h3, .source-params h3, .system-params h3,
+        .heat-load-params h3, .apartments-area-params h3,
+        .climate-params h3, .heat-transfer-coeffs h3 {
+            color: var(--text-primary) !important;
+            font-size: 15px !important;
+            font-weight: 600 !important;
+            margin-bottom: 16px !important;
+        }
+
+        .climate-info div, .source-params div, .system-params div,
+        .heat-load-params div, .apartments-area-params div {
+            color: var(--text-primary) !important;
+        }
+
+        /* Control Group */
+        .control-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        /* Input Group */
+        .input-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .input-group label {
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 500;
+            margin-bottom: 6px;
+        }
+
+        .input-group input, .input-group select {
+            padding: 10px 14px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            font-size: 15px;
+            font-family: inherit;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            transition: var(--transition);
+        }
+
+        .input-group input:focus, .input-group select:focus {
+            border-color: var(--text-secondary);
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.05);
+        }
+
+        /* Buttons */
+        button {
+            background: var(--text-primary);
+            color: var(--white);
+            border: none;
+            padding: 12px 20px;
+            border-radius: var(--radius-sm);
+            font-size: 14px;
+            font-weight: 500;
+            font-family: inherit;
+            cursor: pointer;
+            transition: var(--transition);
+            margin: 4px;
+        }
+
+        button:hover {
+            background: var(--accent-hover);
+            transform: none;
+            box-shadow: none;
+        }
+
+        button.add-btn {
+            background: var(--success);
+        }
+
+        button.add-btn:hover {
+            background: #2db84e;
+        }
+
+        button.remove-btn {
+            background: var(--danger);
+        }
+
+        button.remove-btn:hover {
+            background: #e6352b;
+        }
+
+        /* Sections Container */
+        .sections-container {
+            padding: 24px 40px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+            gap: 20px;
+            max-height: 600px;
+            overflow-y: auto;
+            background: var(--bg-primary);
+        }
+
+        /* Section Card */
+        .section-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 24px;
+            box-shadow: var(--shadow-sm);
+            transition: var(--transition);
+        }
+
+        .section-card:hover {
+            box-shadow: var(--shadow-md);
+            transform: none;
+        }
+
+        .section-card .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border-light);
+        }
+
+        .section-card .section-header h3 {
+            color: var(--text-primary);
+            font-size: 17px;
+            font-weight: 600;
+        }
+
+        .section-inputs {
+            display: grid;
+            gap: 12px;
+        }
+
+        /* Floor Grid */
+        .floor-grid {
+            background: var(--bg-tertiary);
+            border-radius: var(--radius-sm);
+            padding: 12px;
+            max-height: 250px;
+            overflow-y: auto;
+        }
+
+        .floor-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 6px;
+            padding: 10px 12px;
+            background: var(--bg-secondary);
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-light);
+        }
+
+        .floor-item .floor-label {
+            font-weight: 600;
+            color: var(--text-primary);
+            font-size: 13px;
+            min-width: 45px;
+        }
+
+        .floor-item .field-group {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .floor-item input {
+            width: 60px;
+            padding: 6px 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            text-align: center;
+            font-size: 13px;
+            font-family: inherit;
+            background: var(--bg-secondary);
+        }
+
+        .floor-item input:focus {
+            border-color: var(--text-secondary);
+            outline: none;
+        }
+
+        .floor-item .field-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+
+        .floor-item .field-unit {
+            font-size: 11px;
+            color: var(--text-tertiary);
+            white-space: nowrap;
+        }
+
+        /* Results */
+        .results {
+            padding: 32px 40px;
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border-color);
+        }
+
+        .results h2 {
+            color: var(--text-primary);
+            font-size: 22px;
+            font-weight: 600;
+            margin-bottom: 24px;
+        }
+
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(480px, 1fr));
+            gap: 20px;
+        }
+
+        .result-card {
+            background: var(--bg-tertiary);
+            border-radius: var(--radius-md);
+            padding: 20px;
+            border: 1px solid var(--border-color);
+            border-left: none;
+        }
+
+        .result-card h3 {
+            color: var(--text-primary);
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+
+        /* Tables */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin-top: 12px;
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        th {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            padding: 12px 14px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 13px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        td {
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border-light);
+            background: var(--bg-secondary);
+            font-size: 14px;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        /* Summary Box */
+        .summary-box {
+            background: var(--bg-tertiary) !important;
+            border-radius: var(--radius-md);
+            padding: 24px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border-color);
+            border-left: none !important;
+        }
+
+        .summary-box h3 {
+            color: var(--text-primary) !important;
+            font-size: 17px;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-top: 16px;
+        }
+
+        .summary-item {
+            background: var(--bg-secondary);
+            padding: 16px;
+            border-radius: var(--radius-sm);
+            text-align: center;
+            border: 1px solid var(--border-light);
+        }
+
+        .summary-item .value {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--text-primary);
+            letter-spacing: -0.5px;
+        }
+
+        .summary-item .label {
+            color: var(--text-secondary);
+            font-size: 13px;
+            margin-top: 4px;
+        }
+
+        /* Hidden */
+        .hidden {
+            display: none;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-tertiary);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-tertiary);
+        }
+
+        /* Inline styles override */
+        [style*="background: linear-gradient"] {
+            background: var(--bg-tertiary) !important;
+        }
+
+        [style*="border-left: 4px"] {
+            border-left: none !important;
+        }
+
+        [style*="color: #"] {
+            color: var(--text-primary) !important;
+        }
+
+        span[style*="color:"] {
+            color: var(--text-primary) !important;
+        }
+
+        label[style*="color:"] {
+            color: var(--text-secondary) !important;
+        }
+    </style>
+</head>
+<body>
+<div class="main-container">
+    <div class="header">
+        <h1>Калькулятор системы отопления</h1>
+        <p>Расчёт материалов и оборудования для многосекционных жилых комплексов</p>
+    </div>
+
+    <div class="control-panel">
+        <h2>Основные параметры проекта</h2>
+
+        <!-- Раздел: Исходные данные для теплотехнического расчета -->
+        <div class="section-collapsible" style="margin-bottom: 24px;">
+            <div class="section-header" onclick="toggleSection('thermal-data')"
+                 style="background: #fafafa; color: #1d1d1f; padding: 16px 20px; border-radius: 12px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border: 1px solid #e5e5e5;">
+                <h3 style="margin: 0; font-size: 17px; font-weight: 600;">Исходные данные для теплотехнического расчета</h3>
+                <span id="thermal-data-icon" style="font-size: 14px; color: #86868b; transition: transform 0.3s;">▼</span>
+            </div>
+            <div id="thermal-data-content" class="section-content" style="display: block;">
+
+        <div class="climate-info"
+             style="background: #fafafa; border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; border: 1px solid #e5e5e5;">
+            <h3 style="color: #1d1d1f; margin-bottom: 16px; font-size: 15px; font-weight: 600;">Климат и расчётные наружные условия</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; color: #1d1d1f; font-size: 14px;">
+                <div><strong>Город:</strong> Москва</div>
+                <div><strong>Климатический район:</strong> IIВ</div>
+                <div><strong>Температура наиболее холодной пятидневки:</strong> −26 °C</div>
+                <div><strong>Продолжительность периода (t &lt; 8 °C):</strong> 204 суток</div>
+                <div><strong>Средняя температура за отопительный период:</strong> −2,2 °C</div>
+            </div>
+        </div>
+
+        <div class="source-params"
+             style="background: #fafafa; border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; border: 1px solid #e5e5e5;">
+            <h3 style="color: #1d1d1f; margin-bottom: 16px; font-size: 15px; font-weight: 600;">Параметры источника и контуров</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; color: #1d1d1f; font-size: 14px;">
+                <div><strong>Параметры сетевой воды:</strong> 95/70 °C (прямой/обратный трубопровод)</div>
+                <div><strong>Теплообменники:</strong> разборные пластинчатые 2×100% на отопление и вентиляцию</div>
+                <div><strong>Запас по поверхности теплообменников:</strong> ≥10%</div>
+            </div>
+        </div>
+
+        <div class="system-params"
+             style="background: #fafafa; border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; border: 1px solid #e5e5e5;">
+            <h3 style="color: #1d1d1f; margin-bottom: 16px; font-size: 15px; font-weight: 600;">Система закрытая, с заданным расчётным давлением</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; color: #1d1d1f; font-size: 14px;">
+                <div><strong>Приборы по классу давления:</strong> сталь / биметалл</div>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 16px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <label style="color: #86868b; font-weight: 500; white-space: nowrap; font-size: 13px;">Подача:</label>
+                    <input type="number" id="supplyTemp" value="85" step="1" min="50" max="95" oninput="autoCalculate()"
+                           style="width: 70px; padding: 8px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 14px; font-family: inherit;">
+                    <span style="color: #86868b; font-size: 13px;">°C</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <label style="color: #86868b; font-weight: 500; white-space: nowrap; font-size: 13px;">Обратка:</label>
+                    <input type="number" id="returnTemp" value="60" step="1" min="40" max="80" oninput="autoCalculate()"
+                           style="width: 70px; padding: 8px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 14px; font-family: inherit;">
+                    <span style="color: #86868b; font-size: 13px;">°C</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <label style="color: #86868b; font-weight: 500; white-space: nowrap; font-size: 13px;">Внутренняя t:</label>
+                    <input type="number" id="indoorTemp" value="20" step="1" min="18" max="25" oninput="autoCalculate()"
+                           style="width: 70px; padding: 8px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 14px; font-family: inherit;">
+                    <span style="color: #86868b; font-size: 13px;">°C</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="heat-load-params"
+             style="background: #fafafa; border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; border: 1px solid #e5e5e5;">
+            <h3 style="color: #1d1d1f; margin-bottom: 16px; font-size: 15px; font-weight: 600;">Тепловые нагрузки на отопление жилого комплекса</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <label style="color: #86868b; font-weight: 500; white-space: nowrap; font-size: 13px;">Q<sub>total</sub>:</label>
+                    <input type="number" id="q_total_kw" value="5283.5" step="0.1" min="0" oninput="convertKwToGcal()"
+                           style="width: 100px; padding: 8px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 14px; font-family: inherit;">
+                    <span style="color: #86868b; font-size: 13px;">кВт</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <label style="color: #86868b; font-weight: 500; white-space: nowrap; font-size: 13px;">Эквивалент:</label>
+                    <input type="number" id="heatLoadGcal" value="4.543" step="0.001" min="0"
+                           oninput="convertGcalToKw()"
+                           style="width: 100px; padding: 8px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 14px; font-family: inherit;">
+                    <span style="color: #86868b; font-size: 13px;">Гкал/ч</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <label style="color: #86868b; font-weight: 500; white-space: nowrap; font-size: 13px;">Режим расчёта:</label>
+                    <select id="load_mode" onchange="autoCalculate()"
+                            style="padding: 8px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 14px; color: #1d1d1f; font-family: inherit; background: #fff;">
+                        <option value="apts_only">Только квартиры</option>
+                        <option value="apts_plus_mop">Квартиры + МОП</option>
+                    </select>
+                </div>
+            </div>
+            <div style="margin-top: 16px; padding: 14px 16px; background: #fff; border-radius: 10px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; border: 1px solid #e5e5e5;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span style="color: #86868b; font-weight: 500; font-size: 13px;">S<sub>кв</sub>:</span>
+                    <span id="s_apts_total" style="font-size: 15px; font-weight: 600; color: #1d1d1f;">0 м²</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span style="color: #86868b; font-weight: 500; font-size: 13px;">S<sub>МОП</sub>:</span>
+                    <span id="s_mop_total" style="font-size: 15px; font-weight: 600; color: #1d1d1f;">0 м²</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span style="color: #86868b; font-weight: 500; font-size: 13px;">S<sub>расч</sub>:</span>
+                    <span id="s_calc_total" style="font-size: 15px; font-weight: 600; color: #1d1d1f;">0 м²</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px; background: #f5f5f7; padding: 8px 12px; border-radius: 8px;">
+                    <span style="color: #86868b; font-weight: 500; font-size: 13px;">q<sub>spec</sub>:</span>
+                    <span id="q_spec_value" style="font-size: 16px; font-weight: 700; color: #1d1d1f;">0 Вт/м²</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Контейнер для климатических параметров Стадии П (добавляется через JS) -->
+        <div id="climate-params-container"></div>
+
+        <!-- Контейнер для коэффициентов теплопередачи (добавляется через JS) -->
+        <div id="heat-transfer-container"></div>
+
+            </div>
+            <!-- Конец раздела "Исходные данные для теплотехнического расчета" -->
+        </div>
+
+        <div class="apartments-area-params"
+             style="background: #fafafa; border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; border: 1px solid #e5e5e5;">
+            <h3 style="color: #1d1d1f; margin-bottom: 16px; font-size: 15px; font-weight: 600;">Площади квартир</h3>
+            <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
+                <div>
+                    <input type="file" id="apartments_excel_input" accept=".xlsx,.xls"
+                           onchange="loadApartmentsExcel(this)" style="display: none;">
+                    <button onclick="document.getElementById('apartments_excel_input').click()"
+                            style="background: #1d1d1f; padding: 10px 20px;">
+                        Загрузить из Excel
+                    </button>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <label style="color: #86868b; font-weight: 500; white-space: nowrap; font-size: 13px;">Итого площадь:</label>
+                    <span id="totalApartmentsArea"
+                          style="font-size: 16px; font-weight: 600; color: #1d1d1f; padding: 8px 14px; background: white; border-radius: 8px; border: 1px solid #e5e5e5;">0 м²</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <label style="color: #86868b; font-weight: 500; white-space: nowrap; font-size: 13px;">Квартир:</label>
+                    <span id="totalApartmentsCount"
+                          style="font-size: 16px; font-weight: 600; color: #1d1d1f; padding: 8px 14px; background: white; border-radius: 8px; border: 1px solid #e5e5e5;">0 шт</span>
+                </div>
+                <button id="clearApartmentsBtn" onclick="clearApartmentsData()"
+                        style="background: var(--danger); padding: 8px 16px; display: none;">
+                    Очистить
+                </button>
+            </div>
+            <div id="apartmentsFileInfo" style="margin-top: 12px; font-size: 13px; color: #86868b; display: none;">
+                <span id="apartmentsFileName"></span>
+            </div>
+        </div>
+
+        <!-- Параметры окон для расчёта теплопотерь -->
+        <div style="background: #fafafa; padding: 20px 24px; border-radius: 12px; margin-bottom: 16px; border: 1px solid #e5e5e5;">
+            <h3 style="color: #1d1d1f; margin-bottom: 16px; font-size: 15px; font-weight: 600;">Окна</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px;">
+                <div class="input-group">
+                    <label style="color: #86868b; font-weight: 500; font-size: 13px;">Количество окон (шт):</label>
+                    <input type="number" id="globalWindowsCount" value="1" min="0" step="1"
+                           oninput="updateGlobalWindowsParams()"
+                           style="padding: 10px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 14px; font-family: inherit;">
+                </div>
+                <div class="input-group">
+                    <label style="color: #86868b; font-weight: 500; font-size: 13px;">Ширина окна (м):</label>
+                    <input type="number" id="globalWindowWidth" value="1.5" min="0" step="0.1"
+                           oninput="updateGlobalWindowsParams()"
+                           style="padding: 10px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 14px; font-family: inherit;">
+                </div>
+                <div class="input-group">
+                    <label style="color: #86868b; font-weight: 500; font-size: 13px;">Высота окна (м):</label>
+                    <input type="number" id="globalWindowHeight" value="1.5" min="0" step="0.1"
+                           oninput="updateGlobalWindowsParams()"
+                           style="padding: 10px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 14px; font-family: inherit;">
+                </div>
+                <div class="input-group">
+                    <label style="color: #86868b; font-weight: 500; font-size: 13px;">Тип стеклопакета:</label>
+                    <select id="globalWindowType" onchange="updateGlobalWindowsParams()"
+                            style="padding: 10px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 14px; font-family: inherit; background: #fff; color: #1d1d1f;">
+                        <option value="2x">2x (двухкамерный)</option>
+                        <option value="3x">3x (трёхкамерный)</option>
+                        <option value="energy">Энергосберегающий</option>
+                    </select>
+                </div>
+            </div>
+            <div style="margin-top: 12px; padding: 10px 14px; background: white; border-radius: 8px; display: inline-block; border: 1px solid #e5e5e5;">
+                <span style="color: #86868b; font-weight: 500; font-size: 13px;">Площадь одного окна: </span>
+                <span id="globalWindowArea" style="font-size: 15px; font-weight: 600; color: #1d1d1f;">2.25 м²</span>
+            </div>
+        </div>
+
+        <!-- Блок параметров расчёта приборов -->
+        <div style="background: #fafafa; padding: 20px 24px; border-radius: 12px; margin-bottom: 16px; border: 1px solid #e5e5e5;">
+            <h3 style="color: #1d1d1f; margin-bottom: 16px; font-size: 15px; font-weight: 600;">Параметры расчёта приборов</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px;">
+                <div class="input-group">
+                    <label style="color: #86868b; font-weight: 500; font-size: 13px;">Приборов на квартиру (среднее):</label>
+                    <input type="number" id="radiatorsPerApt" value="3.4" min="1" max="10" step="0.1"
+                           oninput="autoCalculate()"
+                           style="padding: 10px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 14px; font-family: inherit;">
+                </div>
+                <div class="input-group">
+                    <label style="color: #86868b; font-weight: 500; font-size: 13px;">Шаг округления мощности:</label>
+                    <span style="padding: 10px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 14px; background: #fff; display: inline-block;">100 Вт</span>
+                </div>
+            </div>
+            <div style="margin-top: 12px; padding: 10px 14px; background: white; border-radius: 8px; border: 1px solid #e5e5e5;">
+                <span style="color: #86868b; font-size: 13px;">
+                    <strong style="color: #1d1d1f;">Примечание:</strong> Расчётная мощность округляется вверх до 100 Вт.
+                    Выбор габаритов приборов (300/500 мм) осуществляется поставщиком при сохранении расчётной мощности.
+                </span>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <div class="input-group">
+                <label>Количество секций:</label>
+                <input type="number" id="sectionsCount" value="1" min="1" max="10" oninput="updateSections()">
+            </div>
+            <div class="input-group">
+                <label>Высота первого этажа (м):</label>
+                <input type="number" id="firstFloorHeight" value="4.5" step="0.1" oninput="autoCalculate()">
+            </div>
+            <div class="input-group">
+                <label>Высота типового этажа (м):</label>
+                <input type="number" id="floorHeight" value="3.3" step="0.1" oninput="autoCalculate()">
+            </div>
+        </div>
+        <div style="margin-top: 24px;">
+            <button onclick="updateSections()" class="add-btn">Обновить секции</button>
+            <button onclick="calculateAll()" style="background: #1d1d1f; font-weight: 600;">
+                ВЫПОЛНИТЬ РАСЧЕТ
+            </button>
+        </div>
+    </div>
+
+    <div class="sections-container" id="sectionsContainer">
+        <!-- Секции будут добавлены динамически -->
+    </div>
+
+    <div class="results hidden" id="results">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+            <h2>Результаты расчета</h2>
+            <button onclick="exportToExcel()"
+                    style="background: #1d1d1f; padding: 12px 24px;">
+                Сохранить в Excel
+            </button>
+        </div>
+        <div id="resultsContent">
+            <!-- Результаты будут добавлены динамически -->
+        </div>
+    </div>
+</div>
+
+<!-- Модуль физического расчёта теплопотерь (Стадия П) -->
+<script src="heating-calc.js"></script>
+<script src="heating-integration.js"></script>
+
+<script>
+    // Хранилище данных секций
+    let sectionsData = {};
+    let autoCalculateTimer = null;
+
+    // Глобальные параметры окон
+    let globalWindowsParams = { windowsCount: 1, windowWidth: 1.5, windowHeight: 1.5, windowType: '2x', windowArea: 2.25 };
+
+    // ===== КАТАЛОГ РАДИАТОРОВ УДАЛЁН =====
+    // Расчёт ведётся по классам мощности без привязки к конкретному каталогу.
+    // Мощность округляется вверх до 100 Вт.
+    // Выбор конкретных моделей осуществляется поставщиком.
+
+    // Сворачивание/разворачивание разделов
+    function toggleSection(sectionId) {
+        const content = document.getElementById(sectionId + '-content');
+        const icon = document.getElementById(sectionId + '-icon');
+
+        if (content && icon) {
+            if (content.style.display === 'none') {
+                content.style.display = 'block';
+                icon.textContent = '▼';
+                icon.style.transform = 'rotate(0deg)';
+            } else {
+                content.style.display = 'none';
+                icon.textContent = '▶';
+                icon.style.transform = 'rotate(0deg)';
+            }
+        }
+    }
+
+    // Обновление глобальных параметров окон
+    function updateGlobalWindowsParams() {
+        const wCount = parseInt(document.getElementById('globalWindowsCount')?.value) || 1;
+        const wWidth = parseFloat(document.getElementById('globalWindowWidth')?.value) || 1.5;
+        const wHeight = parseFloat(document.getElementById('globalWindowHeight')?.value) || 1.5;
+        const wType = document.getElementById('globalWindowType')?.value || '2x';
+        const wArea = wWidth * wHeight; // Площадь одного окна
+        globalWindowsParams = {
+            windowsCount: wCount,
+            windowWidth: wWidth,
+            windowHeight: wHeight,
+            windowType: wType,
+            windowArea: wArea  // Добавляем вычисленную площадь
+        };
+        // Обновляем отображение площади окна
+        const areaSpan = document.getElementById('globalWindowArea');
+        if (areaSpan) areaSpan.textContent = wArea.toFixed(2) + ' м²';
+        // Применяем ко всем секциям
+        for (let s in sectionsData) {
+            sectionsData[s].windowsParams = { ...globalWindowsParams };
+        }
+        autoCalculate();
+    }
+
+    /**
+     * Расчёт оконного коэффициента корректировки тепловой нагрузки.
+     * Учитывает тип стеклопакета и соотношение площади окон к площади квартиры.
+     *
+     * @param {Object} windowParams - глобальные параметры окон (globalWindowsParams)
+     * @param {number} avgApartmentArea - средняя площадь квартиры (м²)
+     * @returns {number} k_window_total >= 1.0
+     */
+    function getWindowCorrectionFactor(windowParams, avgApartmentArea) {
+        // Если окна выключены или площадь окна = 0 — без корректировки
+        if (!windowParams || windowParams.windowsCount === 0 || windowParams.windowArea === 0) {
+            return 1.0;
+        }
+
+        // Базовый коэффициент в зависимости от типа стеклопакета
+        // "2x" — двухкамерный (больше теплопотери)
+        // "3x" — трёхкамерный (меньше теплопотери)
+        // "energy" — энергосберегающий (минимальные теплопотери)
+        const k_win_base_map = {
+            '2x': 1.15,      // двухкамерный стеклопакет
+            '3x': 1.08,      // трёхкамерный стеклопакет
+            'energy': 1.03   // энергосберегающий
+        };
+        const k_win_base = k_win_base_map[windowParams.windowType] || 1.15;
+
+        // Суммарная площадь окон на квартиру
+        const S_windows = windowParams.windowsCount * windowParams.windowArea;
+
+        // Отношение площади окон к площади квартиры
+        // Защита от деления на 0
+        if (avgApartmentArea <= 0) {
+            return k_win_base;
+        }
+
+        const ratio = S_windows / avgApartmentArea;
+
+        // Референсное значение (типовое соотношение ~20-25% площади окон)
+        const ratio_ref = 0.20;
+
+        // Коэффициент чувствительности (α = 0.3 — умеренная поправка)
+        const alpha = 0.3;
+
+        // Поправка на соотношение площадей
+        // Если окон больше среднего — коэффициент растёт
+        // Если окон меньше среднего — коэффициент уменьшается
+        const k_ratio = 1 + alpha * (ratio - ratio_ref);
+
+        // Итоговый коэффициент (не меньше 1.0)
+        const k_window_total = Math.max(1.0, k_win_base * k_ratio);
+
+        return k_window_total;
+    }
+
+    // Хранилище детальных данных по квартирам (загруженных из Excel)
+    let apartmentsDetailData = [];
+    let apartmentsFileName = '';
+
+    // Автоматический пересчет с задержкой (debounce)
+    function autoCalculate() {
+        clearTimeout(autoCalculateTimer);
+        autoCalculateTimer = setTimeout(() => {
+            // Всегда выполняем расчёт при изменении данных
+            calculateAll();
+        }, 300); // Задержка 300мс после последнего изменения
+    }
+
+    // Конвертация кВт в Гкал/ч (1 Гкал/ч = 1163 кВт)
+    function convertKwToGcal() {
+        const kw = parseFloat(document.getElementById('q_total_kw').value) || 0;
+        const gcal = kw / 1163;
+        document.getElementById('heatLoadGcal').value = gcal.toFixed(3);
+        autoCalculate();
+    }
+
+    // Конвертация Гкал/ч в кВт
+    function convertGcalToKw() {
+        const gcal = parseFloat(document.getElementById('heatLoadGcal').value) || 0;
+        const kw = gcal * 1163;
+        document.getElementById('q_total_kw').value = kw.toFixed(1);
+        autoCalculate();
+    }
+
+    // Инициализация при загрузке
+    window.onload = function () {
+        updateGlobalWindowsParams(); // Инициализация площади окна
+        updateSections();
+        // Автоматический первый расчет через 1 секунду после загрузки
+        setTimeout(() => {
+            autoCalculate();
+        }, 1000);
+    }
+
+    // Обновление секций
+    function updateSections() {
+        const count = parseInt(document.getElementById('sectionsCount').value);
+        const container = document.getElementById('sectionsContainer');
+        container.innerHTML = '';
+
+        for (let i = 1; i <= count; i++) {
+            // Сохраняем существующие данные или создаем новые
+            if (!sectionsData[i]) {
+                sectionsData[i] = {
+                    floors: 0,
+                    zones: [
+                        {
+                            id: 1,
+                            fromFloor: 1,
+                            toFloor: 0,
+                            risers: [
+                                {id: 1, diameter: 'Ду 100'}
+                            ]
+                        }
+                    ],
+                    apartments: {},
+                    floorAreas: {},
+                    mopAreas: {}
+                };
+            }
+
+            createSectionCard(i, container);
+        }
+
+        // Удаляем данные лишних секций
+        for (let key in sectionsData) {
+            if (parseInt(key) > count) {
+                delete sectionsData[key];
+            }
+        }
+
+        // Автоматический пересчёт после обновления секций
+        autoCalculate();
+    }
+
+    // Создание карточки секции
+    function createSectionCard(sectionNum, container) {
+        const card = document.createElement('div');
+        card.className = 'section-card';
+        card.innerHTML = `
+                <div class="section-header">
+                    <h3>Секция ${sectionNum}</h3>
+                    <span style="color: #6c757d;">ID: S${sectionNum}</span>
+                </div>
+                <div class="section-inputs">
+                    <div class="input-group">
+                        <label>Количество этажей:</label>
+                        <input type="number" id="floors_${sectionNum}" value="${sectionsData[sectionNum].floors}"
+                               min="0" max="50" oninput="updateFloors(${sectionNum})">
+                    </div>
+                    <div class="input-group">
+                        <label>🏗️ Зоны стояков по высоте:</label>
+                        <div id="zones_list_${sectionNum}" style="display: flex; flex-direction: column; gap: 15px;">
+                            <!-- Зоны будут добавлены динамически -->
+                        </div>
+                        <button onclick="addZone(${sectionNum})" style="margin-top: 10px; background: #27ae60; width: 100%;">
+                            ➕ Добавить зону
+                        </button>
+                    </div>
+                    <div class="input-group" style="margin-top: 20px; padding: 15px; background: #fff3e0; border-radius: 10px; border-left: 4px solid #ff9800;">
+                        <h4 style="color: #e65100; margin-bottom: 10px;">🔧 Параметры трубы PP-R в МОП</h4>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                            <div>
+                                <label style="font-size: 13px; color: #666;">Длина коридора L (м):</label>
+                                <input type="number" id="mop_L_${sectionNum}" value="30" step="0.5" min="5" max="100"
+                                       oninput="autoCalculate()" style="width: 100%; padding: 6px; border: 2px solid #ddd; border-radius: 5px;">
+                            </div>
+                            <div>
+                                <label style="font-size: 13px; color: #666;">Опуск+ввод h (м):</label>
+                                <input type="number" id="mop_h_${sectionNum}" value="1.8" step="0.1" min="0.5" max="5"
+                                       oninput="autoCalculate()" style="width: 100%; padding: 6px; border: 2px solid #ddd; border-radius: 5px;">
+                            </div>
+                            <div>
+                                <label style="font-size: 13px; color: #666;">Положение коллектора r:</label>
+                                <select id="mop_r_${sectionNum}" onchange="autoCalculate()" style="width: 100%; padding: 6px; border: 2px solid #ddd; border-radius: 5px;">
+                                    <option value="0">У торца (r=0)</option>
+                                    <option value="0.5" selected>В центре (r=0.5)</option>
+                                    <option value="1">У другого торца (r=1)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label style="font-size: 13px; color: #666;">Коэфф. трассировки γ:</label>
+                                <select id="mop_gamma_${sectionNum}" onchange="autoCalculate()" style="width: 100%; padding: 6px; border: 2px solid #ddd; border-radius: 5px;">
+                                    <option value="1.0" selected>Прямой коридор (1.0)</option>
+                                    <option value="1.1">Небольшие обходы (1.1)</option>
+                                    <option value="1.2">Г-образный (1.2)</option>
+                                    <option value="1.3">Т-образный (1.3)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label>Распределение квартир по этажам:</label>
+                        <div style="margin-bottom: 10px;">
+                            <input type="file" id="excel_input_${sectionNum}" accept=".xlsx,.xls"
+                                   onchange="loadExcelForSection(${sectionNum}, this)" style="display: none;">
+                            <button onclick="document.getElementById('excel_input_${sectionNum}').click()"
+                                    style="background: linear-gradient(135deg, #27ae60, #229954); width: 100%;">
+                                📊 Загрузить из Excel
+                            </button>
+                        </div>
+                        <div class="floor-grid" id="floors_grid_${sectionNum}">
+                            <!-- Этажи будут добавлены динамически -->
+                        </div>
+                    </div>
+                    <div style="margin-top: 15px; padding: 10px; background: #e3f2fd; border-radius: 8px;">
+                        <strong>Всего квартир в секции: <span id="total_apts_${sectionNum}">0</span></strong><br>
+                        <strong>Суммарная площадь квартир: <span id="total_area_${sectionNum}">0</span> м²</strong><br>
+                        <strong>Суммарная площадь МОП: <span id="total_mop_${sectionNum}">0</span> м²</strong><br>
+                        <strong style="color: #1e3c72; font-size: 1.1em;">Общая площадь: <span id="total_all_area_${sectionNum}">0</span> м²</strong><br>
+                        <strong>Количество зон: <span id="total_zones_${sectionNum}">${sectionsData[sectionNum].zones.length}</span></strong><br>
+                        <strong>Всего стояков: <span id="total_risers_${sectionNum}">0</span></strong>
+                    </div>
+                </div>
+            `;
+
+        container.appendChild(card);
+        renderZones(sectionNum);
+        updateFloors(sectionNum);
+    }
+
+    // Отрисовка списка зон
+    function renderZones(sectionNum) {
+        const container = document.getElementById(`zones_list_${sectionNum}`);
+        if (!container) return;
+
+        container.innerHTML = '';
+        const zones = sectionsData[sectionNum].zones;
+
+        zones.forEach((zone, index) => {
+            const zoneDiv = document.createElement('div');
+            const zoneColors = ['#e3f2fd', '#f3e5f5', '#e8f5e9', '#fff3e0', '#fce4ec'];
+            zoneDiv.style.cssText = `background: ${zoneColors[index % zoneColors.length]}; padding: 15px; border-radius: 10px; border-left: 4px solid #2a5298;`;
+
+            zoneDiv.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                        <strong style="color: #1e3c72; font-size: 16px;">Зона ${index + 1}</strong>
+                        ${zones.length > 1 ?
+                `<button onclick="removeZone(${sectionNum}, ${index})" style="background: #e74c3c; padding: 6px 10px; font-size: 12px;">✕ Удалить</button>`
+                : ''}
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+                        <div>
+                            <label style="font-size: 13px; color: #666;">С этажа:</label>
+                            <input type="number" value="${zone.fromFloor}" min="1" max="${sectionsData[sectionNum].floors}"
+                                   onchange="updateZoneFloor(${sectionNum}, ${index}, 'from', this.value)"
+                                   style="width: 100%; padding: 6px; border: 2px solid #ddd; border-radius: 5px;">
+                        </div>
+                        <div>
+                            <label style="font-size: 13px; color: #666;">До этажа:</label>
+                            <input type="number" value="${zone.toFloor}" min="1" max="${sectionsData[sectionNum].floors}"
+                                   onchange="updateZoneFloor(${sectionNum}, ${index}, 'to', this.value)"
+                                   style="width: 100%; padding: 6px; border: 2px solid #ddd; border-radius: 5px;">
+                        </div>
+                    </div>
+                    <div style="margin-top: 10px;">
+                        <label style="font-size: 13px; color: #666; display: block; margin-bottom: 8px;">Стояки в зоне:</label>
+                        <div style="background: rgba(255,255,255,0.7); border-radius: 8px; padding: 10px;">
+                            ${zone.risers.map((riser, riserIdx) => `
+                                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 8px; background: #f8f9fa; border-radius: 6px; border: 1px solid #e0e0e0;">
+                                    <span style="font-weight: 600; color: #1e3c72; min-width: 70px;">Стояк ${riserIdx + 1}</span>
+                                    <select onchange="updateRiserDiameter(${sectionNum}, ${index}, ${riserIdx}, this.value)"
+                                            style="flex: 1; padding: 6px; border: 2px solid #ddd; border-radius: 5px; font-size: 13px;">
+                                        <option value="Ду 15" ${riser.diameter === 'Ду 15' ? 'selected' : ''}>Ду 15</option>
+                                        <option value="Ду 20" ${riser.diameter === 'Ду 20' ? 'selected' : ''}>Ду 20</option>
+                                        <option value="Ду 25" ${riser.diameter === 'Ду 25' ? 'selected' : ''}>Ду 25</option>
+                                        <option value="Ду 32" ${riser.diameter === 'Ду 32' ? 'selected' : ''}>Ду 32</option>
+                                        <option value="Ду 40" ${riser.diameter === 'Ду 40' ? 'selected' : ''}>Ду 40</option>
+                                        <option value="Ду 50" ${riser.diameter === 'Ду 50' ? 'selected' : ''}>Ду 50</option>
+                                        <option value="Ду 65" ${riser.diameter === 'Ду 65' ? 'selected' : ''}>Ду 65</option>
+                                        <option value="Ду 80" ${riser.diameter === 'Ду 80' ? 'selected' : ''}>Ду 80</option>
+                                        <option value="Ду 100" ${riser.diameter === 'Ду 100' ? 'selected' : ''}>Ду 100</option>
+                                        <option value="Ду 125" ${riser.diameter === 'Ду 125' ? 'selected' : ''}>Ду 125</option>
+                                        <option value="Ду 150" ${riser.diameter === 'Ду 150' ? 'selected' : ''}>Ду 150</option>
+                                    </select>
+                                    ${zone.risers.length > 1 ?
+                `<button onclick="removeRiser(${sectionNum}, ${index}, ${riserIdx})"
+                                                 style="background: #e74c3c; padding: 4px 8px; font-size: 11px; min-width: auto;">✕</button>`
+                : ''}
+                                </div>
+                            `).join('')}
+                            <button onclick="addRiser(${sectionNum}, ${index})"
+                                    style="background: #3498db; padding: 6px 12px; font-size: 12px; width: 100%; margin-top: 5px;">
+                                ➕ Добавить стояк
+                            </button>
+                        </div>
+                    </div>
+                    <div id="zone_info_${sectionNum}_${index}" style="margin-top: 10px; padding: 8px; background: rgba(255,255,255,0.6); border-radius: 5px; font-size: 12px;">
+                        <span id="zone_load_${sectionNum}_${index}" style="color: #1e3c72;">Рассчитывается автоматически...</span>
+                    </div>
+                `;
+            container.appendChild(zoneDiv);
+        });
+
+        updateTotalRisers(sectionNum);
+    }
+
+    // Добавление новой зоны
+    function addZone(sectionNum) {
+        const zones = sectionsData[sectionNum].zones;
+        const newId = zones.length + 1;
+
+        // Новая зона начинается с 1 этажа по умолчанию (можно изменить вручную)
+        zones.push({
+            id: newId,
+            fromFloor: 1,
+            toFloor: sectionsData[sectionNum].floors,
+            risers: [
+                {id: 1, diameter: 'Ду 100'}
+            ]
+        });
+
+        renderZones(sectionNum);
+        document.getElementById(`total_zones_${sectionNum}`).textContent = zones.length;
+        autoCalculate();
+    }
+
+    // Удаление зоны
+    function removeZone(sectionNum, index) {
+        if (sectionsData[sectionNum].zones.length <= 1) {
+            alert('Должна остаться хотя бы одна зона');
+            return;
+        }
+        sectionsData[sectionNum].zones.splice(index, 1);
+        renderZones(sectionNum);
+        document.getElementById(`total_zones_${sectionNum}`).textContent = sectionsData[sectionNum].zones.length;
+        autoCalculate();
+    }
+
+    // Обновление этажей зоны (с независимым редактированием)
+    function updateZoneFloor(sectionNum, zoneIndex, type, value) {
+        const zone = sectionsData[sectionNum].zones[zoneIndex];
+        const maxFloors = sectionsData[sectionNum].floors;
+        const newValue = parseInt(value);
+
+        if (type === 'from') {
+            // Устанавливаем fromFloor от 1 до maxFloors
+            zone.fromFloor = Math.max(1, Math.min(newValue, maxFloors));
+            // Если fromFloor стал больше toFloor, корректируем toFloor
+            if (zone.fromFloor > zone.toFloor) {
+                zone.toFloor = zone.fromFloor;
+            }
+        } else {
+            // Устанавливаем toFloor от 1 до maxFloors
+            zone.toFloor = Math.max(1, Math.min(newValue, maxFloors));
+            // Если toFloor стал меньше fromFloor, корректируем fromFloor
+            if (zone.toFloor < zone.fromFloor) {
+                zone.fromFloor = zone.toFloor;
+            }
+        }
+
+        renderZones(sectionNum);
+        autoCalculate();
+    }
+
+    // Добавление стояка в зону
+    function addRiser(sectionNum, zoneIndex) {
+        const zone = sectionsData[sectionNum].zones[zoneIndex];
+        const newId = zone.risers.length + 1;
+        zone.risers.push({id: newId, diameter: 'Ду 100'});
+        renderZones(sectionNum);
+        autoCalculate();
+    }
+
+    // Удаление стояка из зоны
+    function removeRiser(sectionNum, zoneIndex, riserIndex) {
+        const zone = sectionsData[sectionNum].zones[zoneIndex];
+        if (zone.risers.length <= 1) {
+            alert('Должен остаться хотя бы один стояк в зоне');
+            return;
+        }
+        zone.risers.splice(riserIndex, 1);
+        renderZones(sectionNum);
+        autoCalculate();
+    }
+
+    // Обновление диаметра стояка
+    function updateRiserDiameter(sectionNum, zoneIndex, riserIndex, value) {
+        sectionsData[sectionNum].zones[zoneIndex].risers[riserIndex].diameter = value;
+        autoCalculate();
+    }
+
+    // Обновление общего количества стояков в секции
+    function updateTotalRisers(sectionNum) {
+        const totalElement = document.getElementById(`total_risers_${sectionNum}`);
+        if (totalElement) {
+            const total = sectionsData[sectionNum].zones.reduce((sum, zone) => sum + zone.risers.length, 0);
+            totalElement.textContent = total;
+        }
+    }
+
+    // Обновление этажей для секции
+    function updateFloors(sectionNum) {
+        const floorsCount = parseInt(document.getElementById(`floors_${sectionNum}`).value);
+        const grid = document.getElementById(`floors_grid_${sectionNum}`);
+
+        sectionsData[sectionNum].floors = floorsCount;
+
+        // Обновляем зоны при изменении количества этажей
+        if (sectionsData[sectionNum].zones) {
+            sectionsData[sectionNum].zones.forEach(zone => {
+                // Устанавливаем toFloor если он не задан или равен 0
+                if (zone.toFloor <= 0) {
+                    zone.toFloor = floorsCount;
+                }
+                // Корректируем границы зон, чтобы не выходили за пределы
+                if (zone.toFloor > floorsCount) {
+                    zone.toFloor = floorsCount;
+                }
+                if (zone.fromFloor > floorsCount) {
+                    zone.fromFloor = floorsCount;
+                }
+                // Убеждаемся, что fromFloor всегда минимум 1
+                if (zone.fromFloor < 1) {
+                    zone.fromFloor = 1;
+                }
+            });
+            renderZones(sectionNum);
+        }
+
+        // ВАЖНО: Удаляем данные для этажей, которые больше не существуют
+        for (let floor in sectionsData[sectionNum].apartments) {
+            const floorNum = parseInt(floor);
+            if (floorNum > floorsCount) {
+                delete sectionsData[sectionNum].apartments[floor];
+                delete sectionsData[sectionNum].floorAreas[floor];
+                delete sectionsData[sectionNum].mopAreas[floor];
+                console.log(`Удален этаж ${floor} для секции ${sectionNum}`);
+            }
+        }
+
+        // Инициализируем floorAreas и mopAreas если не существует
+        if (!sectionsData[sectionNum].floorAreas) {
+            sectionsData[sectionNum].floorAreas = {};
+        }
+        if (!sectionsData[sectionNum].mopAreas) {
+            sectionsData[sectionNum].mopAreas = {};
+        }
+
+        grid.innerHTML = '';
+
+        for (let floor = 1; floor <= floorsCount; floor++) {
+            // Определяем количество квартир по умолчанию
+            let defaultApts = 8;
+            if (floor === 1) defaultApts = 0; // первый этаж - нежилой
+            else if (floor === floorsCount - 1) defaultApts = 7; // предпоследний
+            else if (floor === floorsCount) defaultApts = 6; // последний
+
+            // Используем сохраненное значение, если есть
+            if (sectionsData[sectionNum].apartments[floor] !== undefined) {
+                defaultApts = sectionsData[sectionNum].apartments[floor];
+            }
+
+            // Площадь по умолчанию (примерно 50 м2 на квартиру)
+            let defaultArea = defaultApts * 50;
+            if (sectionsData[sectionNum].floorAreas[floor] !== undefined) {
+                defaultArea = sectionsData[sectionNum].floorAreas[floor];
+            }
+
+            // Площадь МОП по умолчанию (примерно 15 м2 на этаж)
+            let defaultMop = 15;
+            if (sectionsData[sectionNum].mopAreas[floor] !== undefined) {
+                defaultMop = sectionsData[sectionNum].mopAreas[floor];
+            }
+
+            const floorItem = document.createElement('div');
+            floorItem.className = 'floor-item';
+            floorItem.innerHTML = `
+                    <span class="floor-label">Эт.${floor}:</span>
+                    <div class="field-group">
+                        <span class="field-label">кв.</span>
+                        <input type="number" id="apt_${sectionNum}_${floor}" value="${defaultApts}"
+                               min="0" max="50" oninput="updateApartments(${sectionNum}, ${floor})">
+                        <span class="field-unit">шт.</span>
+                    </div>
+                    <div class="field-group">
+                        <span class="field-label">S кв.</span>
+                        <input type="number" id="area_${sectionNum}_${floor}" value="${defaultArea}"
+                               min="0" step="0.1" oninput="updateFloorArea(${sectionNum}, ${floor})">
+                        <span class="field-unit">м²</span>
+                    </div>
+                    <div class="field-group">
+                        <span class="field-label">S МОП</span>
+                        <input type="number" id="mop_${sectionNum}_${floor}" value="${defaultMop}"
+                               min="0" step="0.1" oninput="updateMopArea(${sectionNum}, ${floor})">
+                        <span class="field-unit">м²</span>
+                    </div>
+                `;
+            grid.appendChild(floorItem);
+
+            sectionsData[sectionNum].apartments[floor] = defaultApts;
+            sectionsData[sectionNum].floorAreas[floor] = defaultArea;
+            sectionsData[sectionNum].mopAreas[floor] = defaultMop;
+        }
+
+        updateTotalApartments(sectionNum);
+        autoCalculate(); // Автоматический пересчет
+    }
+
+    // Обновление количества квартир
+    function updateApartments(sectionNum, floor) {
+        const value = parseInt(document.getElementById(`apt_${sectionNum}_${floor}`).value) || 0;
+        sectionsData[sectionNum].apartments[floor] = value;
+        updateTotalApartments(sectionNum);
+        autoCalculate(); // Автоматический пересчет
+    }
+
+    // Обновление площади этажа
+    function updateFloorArea(sectionNum, floor) {
+        const value = parseFloat(document.getElementById(`area_${sectionNum}_${floor}`).value) || 0;
+        sectionsData[sectionNum].floorAreas[floor] = value;
+        updateTotalApartments(sectionNum);
+        autoCalculate(); // Автоматический пересчет
+    }
+
+    // Обновление площади МОП
+    function updateMopArea(sectionNum, floor) {
+        const value = parseFloat(document.getElementById(`mop_${sectionNum}_${floor}`).value) || 0;
+        sectionsData[sectionNum].mopAreas[floor] = value;
+        updateTotalApartments(sectionNum);
+        autoCalculate(); // Автоматический пересчет
+    }
+
+    // Подсчет общего количества квартир и площади в секции
+    function updateTotalApartments(sectionNum) {
+        let total = 0;
+        let totalArea = 0;
+        let totalMop = 0;
+        for (let floor in sectionsData[sectionNum].apartments) {
+            total += sectionsData[sectionNum].apartments[floor];
+        }
+        if (sectionsData[sectionNum].floorAreas) {
+            for (let floor in sectionsData[sectionNum].floorAreas) {
+                totalArea += sectionsData[sectionNum].floorAreas[floor];
+            }
+        }
+        if (sectionsData[sectionNum].mopAreas) {
+            for (let floor in sectionsData[sectionNum].mopAreas) {
+                totalMop += sectionsData[sectionNum].mopAreas[floor];
+            }
+        }
+        document.getElementById(`total_apts_${sectionNum}`).textContent = total;
+        const areaEl = document.getElementById(`total_area_${sectionNum}`);
+        if (areaEl) {
+            areaEl.textContent = totalArea.toFixed(1);
+        }
+        const mopEl = document.getElementById(`total_mop_${sectionNum}`);
+        if (mopEl) {
+            mopEl.textContent = totalMop.toFixed(1);
+        }
+        // Общая площадь (квартиры + МОП)
+        const totalAllArea = totalArea + totalMop;
+        const allAreaEl = document.getElementById(`total_all_area_${sectionNum}`);
+        if (allAreaEl) {
+            allAreaEl.textContent = totalAllArea.toFixed(1);
+        }
+        return total;
+    }
+
+    // Обновление данных секции (теперь не используется, т.к. стояки управляются отдельно)
+    function updateSectionData(sectionNum) {
+        // Эта функция больше не нужна, но оставляем для обратной совместимости
+        autoCalculate();
+    }
+
+    // Главная функция расчета
+    function calculateAll() {
+        console.log('calculateAll: started');
+
+        // ВАЖНО: Синхронизируем данные из полей ввода перед расчетом
+        for (let s in sectionsData) {
+            const floorsInput = document.getElementById(`floors_${s}`);
+            if (floorsInput) {
+                const floorsCount = parseInt(floorsInput.value);
+                if (!isNaN(floorsCount) && floorsCount > 0) {
+                    sectionsData[s].floors = floorsCount;
+                    console.log(`Синхронизация: Секция ${s}, этажей: ${floorsCount}`);
+
+                    // Удаляем данные для этажей, которые больше не существуют
+                    for (let floor in sectionsData[s].apartments) {
+                        const floorNum = parseInt(floor);
+                        if (floorNum > floorsCount) {
+                            delete sectionsData[s].apartments[floor];
+                            console.log(`Синхронизация: Удален этаж ${floor} для секции ${s}`);
+                        }
+                    }
+
+                    // Обновляем границы зон, чтобы они не выходили за пределы
+                    if (sectionsData[s].zones) {
+                        sectionsData[s].zones.forEach(zone => {
+                            if (zone.toFloor > floorsCount) {
+                                zone.toFloor = floorsCount;
+                            }
+                            if (zone.fromFloor > floorsCount) {
+                                zone.fromFloor = floorsCount;
+                            }
+                        });
+                    }
+                }
+            }
+        }
+
+        const totalHeatLoad = parseFloat(document.getElementById('heatLoadGcal').value) || 0;
+        const floorHeight = parseFloat(document.getElementById('floorHeight').value);
+        const firstFloorHeight = parseFloat(document.getElementById('firstFloorHeight').value);
+        // Температурный график из блока "Система закрытая"
+        const supplyTemp = parseFloat(document.getElementById('supplyTemp').value) || 85;
+        const returnTemp = parseFloat(document.getElementById('returnTemp').value) || 60;
+        const deltaT = supplyTemp - returnTemp; // Перепад температур
+
+        // Собираем общие данные
+        let totalApartments = 0;
+        let totalFloors = 0;
+        let totalRisers = 0;
+        let S_apts_total = 0;  // Суммарная площадь квартир
+        let S_mop_total = 0;   // Суммарная площадь МОП
+
+        for (let s in sectionsData) {
+            totalApartments += updateTotalApartments(parseInt(s));
+            totalFloors = Math.max(totalFloors, sectionsData[s].floors);
+            console.log(`Секция ${s}: этажей = ${sectionsData[s].floors}`);
+            // Подсчитываем стояки из всех зон
+            if (sectionsData[s].zones) {
+                totalRisers += sectionsData[s].zones.reduce((sum, zone) => sum + zone.risers.length, 0);
+            }
+            // Суммируем площади квартир и МОП по всем этажам секции
+            if (sectionsData[s].floorAreas) {
+                for (let floor in sectionsData[s].floorAreas) {
+                    S_apts_total += sectionsData[s].floorAreas[floor] || 0;
+                }
+            }
+            if (sectionsData[s].mopAreas) {
+                for (let floor in sectionsData[s].mopAreas) {
+                    S_mop_total += sectionsData[s].mopAreas[floor] || 0;
+                }
+            }
+        }
+
+        // Расчёт удельной нагрузки q_spec
+        const Q_total_kw = parseFloat(document.getElementById('q_total_kw').value) || 0;
+        const loadMode = document.getElementById('load_mode').value;
+        let S_calc_total = 0;
+        let q_spec = 0;
+
+        if (loadMode === 'apts_only') {
+            S_calc_total = S_apts_total;
+        } else {
+            S_calc_total = S_apts_total + S_mop_total;
+        }
+
+        if (S_calc_total > 0) {
+            q_spec = (Q_total_kw * 1000) / S_calc_total; // Вт/м²
+        }
+
+        // Обновляем отображение площадей и q_spec
+        document.getElementById('s_apts_total').textContent = S_apts_total.toFixed(1) + ' м²';
+        document.getElementById('s_mop_total').textContent = S_mop_total.toFixed(1) + ' м²';
+        document.getElementById('s_calc_total').textContent = S_calc_total.toFixed(1) + ' м²';
+        document.getElementById('q_spec_value').textContent = q_spec.toFixed(1) + ' Вт/м²';
+
+        // Расчёт Q_floor для каждого этажа каждой секции
+        for (let s in sectionsData) {
+            // Инициализируем структуру для хранения нагрузок по этажам
+            if (!sectionsData[s].floorLoads) {
+                sectionsData[s].floorLoads = {};
+            }
+
+            // Вычисляем Q_floor для каждого этажа
+            for (let floor in sectionsData[s].floorAreas) {
+                const floorArea = sectionsData[s].floorAreas[floor] || 0;
+                const mopArea = sectionsData[s].mopAreas ? (sectionsData[s].mopAreas[floor] || 0) : 0;
+
+                // S_floor зависит от режима расчёта
+                let S_floor = 0;
+                if (loadMode === 'apts_only') {
+                    S_floor = floorArea;
+                } else {
+                    S_floor = floorArea + mopArea;
+                }
+
+                // Q_floor = q_spec * S_floor (в Вт)
+                const Q_floor = q_spec * S_floor;
+                sectionsData[s].floorLoads[floor] = Q_floor;
+            }
+        }
+
+        console.log('calculateAll: totalApartments =', totalApartments);
+        console.log('calculateAll: S_apts_total =', S_apts_total, 'S_mop_total =', S_mop_total, 'q_spec =', q_spec);
+
+        // Распределяем нагрузку пропорционально квартирам
+        const results = {
+            sections: {},
+            total: {
+                apartments: totalApartments,
+                floors: totalFloors,
+                risers: totalRisers,
+                heatLoad: totalHeatLoad,
+                q_spec: q_spec,
+                loadMode: loadMode,
+                S_apts_total: S_apts_total,
+                S_mop_total: S_mop_total,
+                S_calc_total: S_calc_total
+            }
+        };
+
+        // Расчет для каждой секции
+        for (let s in sectionsData) {
+            const sectionApts = updateTotalApartments(parseInt(s));
+            // Защита от деления на 0
+            const sectionHeatLoad = totalApartments > 0 ? (totalHeatLoad * sectionApts) / totalApartments : 0;
+
+            // Считываем параметры PP-R для МОП
+            const mopParams = {
+                L: parseFloat(document.getElementById(`mop_L_${s}`)?.value || 30),
+                h: parseFloat(document.getElementById(`mop_h_${s}`)?.value || 1.8),
+                r: parseFloat(document.getElementById(`mop_r_${s}`)?.value || 0.5),
+                gamma: parseFloat(document.getElementById(`mop_gamma_${s}`)?.value || 1.0)
+            };
+
+            // Расчёт средней площади квартиры для секции (для оконной корректировки)
+            let sectionTotalArea = 0;
+            if (sectionsData[s].floorAreas) {
+                for (let floor in sectionsData[s].floorAreas) {
+                    sectionTotalArea += sectionsData[s].floorAreas[floor] || 0;
+                }
+            }
+            const avgApartmentArea = sectionApts > 0 ? sectionTotalArea / sectionApts : 50; // 50 м² по умолчанию
+
+            results.sections[s] = calculateSection(
+                sectionsData[s],
+                sectionHeatLoad,
+                floorHeight,
+                firstFloorHeight,
+                deltaT,
+                mopParams,
+                avgApartmentArea  // Новый параметр: средняя площадь квартиры
+            );
+        }
+
+        // Сводный расчет
+        results.summary = calculateSummary(results);
+
+        // Обновляем отображение длины труб для каждой зоны
+        for (let s in results.sections) {
+            const section = results.sections[s];
+            if (section.zonesData) {
+                section.zonesData.forEach((zoneData, index) => {
+                    const loadElement = document.getElementById(`zone_load_${s}_${index}`);
+                    if (loadElement) {
+                        loadElement.innerHTML = `<strong>Стояки (${zoneData.pipesInfo}):</strong> ${zoneData.pipeLength} м | Квартир: ${zoneData.apartments} | Этажей: ${zoneData.floorsCount}`;
+                    }
+                });
+            }
+        }
+
+        console.log('calculateAll: calling displayResults');
+        // Отображение результатов
+        displayResults(results);
+    }
+
+    // Расчет PP-R труб в МОП (места общего пользования)
+    function calculateMOPPipes(mopParams, apartmentsCount, floorsCount) {
+        const {L, h, r, gamma} = mopParams;
+        const n = apartmentsCount;
+
+        // Средняя горизонтальная длина до квартиры в зависимости от положения коллектора
+        // Формула: d̄(r) = L · (r² + (1-r)²) / 2
+        const avgHorizontalLength = L * (r * r + (1 - r) * (1 - r)) / 2;
+
+        // Метраж на одну квартиру для одной трубы (с учетом трассировки)
+        const lengthPerApartmentOnePipe = gamma * (avgHorizontalLength + h);
+
+        // Метраж на всю секцию для одной трубы
+        const totalOnePipe = n * lengthPerApartmentOnePipe;
+
+        // Метраж для двух труб (ХВС + ГВС)
+        const totalTwoPipes = 2 * totalOnePipe;
+
+        // С запасом 10% на подрезки и пайку
+        const totalOnePipeWithReserve = totalOnePipe * 1.1;
+        const totalTwoPipesWithReserve = totalTwoPipes * 1.1;
+
+        // Быстрые оценки для сравнения
+        const centerEstimate = gamma * (L / 4 + h) * n;  // Коллектор в центре (r=0.5)
+        const edgeEstimate = gamma * (L / 2 + h) * n;    // Коллектор у торца (r=0 или r=1)
+
+        return {
+            L: L,
+            h: h,
+            r: r,
+            gamma: gamma,
+            apartmentsCount: n,
+            floorsCount: floorsCount,
+            avgHorizontalLength: Math.round(avgHorizontalLength * 10) / 10,
+            lengthPerApartmentOnePipe: Math.round(lengthPerApartmentOnePipe * 10) / 10,
+            totalOnePipe: Math.round(totalOnePipe),
+            totalTwoPipes: Math.round(totalTwoPipes),
+            totalOnePipeWithReserve: Math.round(totalOnePipeWithReserve),
+            totalTwoPipesWithReserve: Math.round(totalTwoPipesWithReserve),
+            centerEstimate: Math.round(centerEstimate),
+            edgeEstimate: Math.round(edgeEstimate),
+            collectorPosition: r === 0 ? 'у торца' : (r === 0.5 ? 'в центре' : (r === 1 ? 'у другого торца' : `на расстоянии ${(r * 100).toFixed(0)}% от начала`))
+        };
+    }
+
+    // Расчет для одной секции
+    // avgApartmentArea — средняя площадь квартиры (м²), для расчёта оконной корректировки
+    function calculateSection(sectionData, heatLoad, floorHeight, firstFloorHeight, deltaT, mopParams, avgApartmentArea = 50) {
+        const result = {
+            heatLoad: heatLoad,
+            apartments: 0,
+            floors: sectionData.floors,
+            zones: sectionData.zones || [],
+            risers: sectionData.zones ? sectionData.zones.reduce((sum, z) => sum + z.risers.length, 0) : 0,
+            risersList: [],
+            riserDiameter: '',
+            windowFactor: 1.0,           // Оконный коэффициент (будет рассчитан ниже)
+            avgApartmentArea: avgApartmentArea  // Средняя площадь квартиры
+        };
+
+        // Формируем информацию о стояках для совместимости
+        if (sectionData.zones) {
+            // Собираем все стояки из всех зон
+            result.risersList = sectionData.zones.flatMap(z => z.risers.map(r => ({diameter: r.diameter})));
+            result.riserDiameter = sectionData.zones.flatMap(z => z.risers.map(r => r.diameter)).join(', ');
+        }
+
+        // Подсчет квартир
+        for (let floor in sectionData.apartments) {
+            result.apartments += sectionData.apartments[floor];
+        }
+
+        // Гидравлический расчет (deltaT передаётся как параметр)
+        result.flowRate = (heatLoad * 1000) / (1.163 * deltaT);
+
+        // Расчет стальных труб на основе зон (с учётом разных диаметров стояков)
+        result.steelPipes = {};
+        if (sectionData.zones) {
+            sectionData.zones.forEach(zone => {
+                // Рассчитываем высоту зоны с учетом первого этажа
+                let zoneHeight = 0;
+
+                if (zone.fromFloor === 1) {
+                    // Зона начинается с первого этажа
+                    const floorsInZone = zone.toFloor - zone.fromFloor + 1;
+                    // Высота первого этажа + высота остальных этажей
+                    zoneHeight = firstFloorHeight + (floorsInZone - 1) * floorHeight;
+                } else {
+                    // Зона начинается со второго этажа или выше
+                    const floorsInZone = zone.toFloor - zone.fromFloor + 1;
+                    zoneHeight = floorsInZone * floorHeight;
+                }
+
+                // Перебираем каждый стояк в зоне
+                zone.risers.forEach(riser => {
+                    const pipeLength = zoneHeight * 2; // 2 - подача+обратка для одного стояка
+                    const diameter = riser.diameter;
+
+                    if (!result.steelPipes[diameter]) {
+                        result.steelPipes[diameter] = 0;
+                    }
+                    result.steelPipes[diameter] += Math.round(pipeLength);
+                });
+            });
+        }
+
+        // Расчет пластиковых труб по нормам
+        // Нормы расхода на квартиру (м/кв)
+        const pipesPerApartment = {
+            '16×2.2': 45.4,  // подводки к радиаторам
+            '20×2.8': 27.7,  // квартирная разводка
+            '25×3.5': 1.2    // подключение к коллектору
+        };
+
+        // Коэффициент запаса 5%
+        const reserveFactor = 1.05;
+
+        result.plasticPipes = {
+            'PE-Xa 16×2.2': Math.round(result.apartments * pipesPerApartment['16×2.2'] * reserveFactor),
+            'PE-Xa 20×2.8': Math.round(result.apartments * pipesPerApartment['20×2.8'] * reserveFactor),
+            'PE-Xa 25×3.5': Math.round(result.apartments * pipesPerApartment['25×3.5'] * reserveFactor)
+        };
+
+        result.totalPipesPerApt = Math.round((pipesPerApartment['16×2.2'] +
+            pipesPerApartment['20×2.8'] +
+            pipesPerApartment['25×3.5']) * reserveFactor);
+
+        // Расчет PP-R труб в МОП (места общего пользования)
+        result.mopPipes = calculateMOPPipes(mopParams, result.apartments, sectionData.floors);
+
+        // ===== ОКОННАЯ КОРРЕКТИРОВКА (Вариант A) =====
+        // Рассчитываем оконный коэффициент для секции
+        const windowFactor = getWindowCorrectionFactor(globalWindowsParams, avgApartmentArea);
+        result.windowFactor = windowFactor;
+
+        // Скорректированная тепловая нагрузка с учётом окон (Гкал/ч)
+        const heatLoadWithWindows = heatLoad * windowFactor;
+
+        // TODO (Вариант B): В будущем можно корректировать qspec на уровне calculateAll:
+        // qspec_eff = qspec * k_window_total_по_зданию
+        // и использовать qspec_eff для распределения по этажам
+
+        // ===== РАСЧЕТ РАДИАТОРОВ PRADO =====
+        // Используем скорректированную нагрузку для подбора радиаторов
+        const heatLoadKW = heatLoadWithWindows * 1163;
+        const avgPowerPerApt = result.apartments > 0 ? heatLoadKW / result.apartments : 0;
+
+        // Получаем выбранную линейку радиаторов из селектора
+        const radiatorLine = document.getElementById('radiatorLine')?.value || 'classic22_500';
+
+        // Формируем каталог в зависимости от выбора
+        let catalog = [];
+        if (radiatorLine === 'classic22_500') {
+            catalog = PRADO_RADIATORS.classic22_500;
+        } else if (radiatorLine === 'classic33_500') {
+            catalog = PRADO_RADIATORS.classic33_500;
+        } else if (radiatorLine === 'mixed_22_33') {
+            // Смешанный подбор: объединяем оба каталога
+            catalog = [...PRADO_RADIATORS.classic22_500, ...PRADO_RADIATORS.classic33_500];
+        }
+
+        // Сортируем каталог по мощности для корректного подбора
+        const sortedCatalog = [...catalog].sort((a, b) => a.power - b.power);
+
+        // Среднее количество радиаторов на квартиру (из проекта ~3.4 шт/кв)
+        const radiatorsPerApt = 3.4;
+        const totalRadiators = Math.round(result.apartments * radiatorsPerApt);
+
+        // Средняя мощность на один радиатор
+        const avgPowerPerRadiator = totalRadiators > 0 ? heatLoadKW / totalRadiators : 0;
+
+        // ===== ПОДБОР РАДИАТОРОВ ПО КАТАЛОГУ PRADO =====
+        result.radiatorsByType = {};
+        result.radiatorsPradoDetails = {}; // Детальная информация о моделях Prado
+        let installedPower = 0;
+
+        if (sortedCatalog.length > 0 && avgPowerPerRadiator > 0) {
+            // Находим основной типоразмер (ближайший к средней мощности)
+            const baseRad = pickBestRadiator(sortedCatalog, avgPowerPerRadiator);
+            const baseIdx = sortedCatalog.findIndex(r => r.id === baseRad.id);
+
+            // Распределение: 40% основной, 25% меньше, 25% больше, 10% самый маленький
+            const distributionPlan = [
+                { offset: 0, share: 0.40 },   // основной типоразмер
+                { offset: -1, share: 0.25 },  // на размер меньше
+                { offset: 1, share: 0.25 },   // на размер больше
+                { offset: -2, share: 0.10 }   // самый маленький из используемых
+            ];
+
+            let remainingRadiators = totalRadiators;
+
+            for (const plan of distributionPlan) {
+                const idx = Math.max(0, Math.min(sortedCatalog.length - 1, baseIdx + plan.offset));
+                const rad = sortedCatalog[idx];
+
+                // Рассчитываем количество радиаторов этого типа
+                let count = Math.round(totalRadiators * plan.share);
+                count = Math.min(count, remainingRadiators);
+
+                if (count > 0) {
+                    // Формируем читаемое название для отображения
+                    const displayName = `${rad.id} (${rad.series}, тип ${rad.type}, ${rad.height}×${rad.length}, ${rad.power} кВт)`;
+
+                    // Добавляем в radiatorsByType (для совместимости с существующим кодом)
+                    result.radiatorsByType[displayName] = (result.radiatorsByType[displayName] || 0) + count;
+
+                    // Сохраняем детальную информацию о модели Prado
+                    if (!result.radiatorsPradoDetails[rad.id]) {
+                        result.radiatorsPradoDetails[rad.id] = {
+                            ...rad,
+                            count: 0,
+                            totalPower: 0
+                        };
+                    }
+                    result.radiatorsPradoDetails[rad.id].count += count;
+                    result.radiatorsPradoDetails[rad.id].totalPower += count * rad.power;
+
+                    installedPower += count * rad.power;
+                    remainingRadiators -= count;
+                }
+            }
+
+            // Если остались нераспределённые радиаторы, добавляем как основной типоразмер
+            if (remainingRadiators > 0 && baseRad) {
+                const displayName = `${baseRad.id} (${baseRad.series}, тип ${baseRad.type}, ${baseRad.height}×${baseRad.length}, ${baseRad.power} кВт)`;
+                result.radiatorsByType[displayName] = (result.radiatorsByType[displayName] || 0) + remainingRadiators;
+
+                if (!result.radiatorsPradoDetails[baseRad.id]) {
+                    result.radiatorsPradoDetails[baseRad.id] = {
+                        ...baseRad,
+                        count: 0,
+                        totalPower: 0
+                    };
+                }
+                result.radiatorsPradoDetails[baseRad.id].count += remainingRadiators;
+                result.radiatorsPradoDetails[baseRad.id].totalPower += remainingRadiators * baseRad.power;
+
+                installedPower += remainingRadiators * baseRad.power;
+            }
+        } else {
+            // Fallback: если каталог пуст или нагрузка нулевая
+            result.radiatorsByType['Радиаторы (требуется ручной подбор)'] = totalRadiators;
+            installedPower = totalRadiators * 1.5; // Средняя мощность для оценки
+        }
+
+        // Сохраняем информацию о выбранной линейке
+        result.radiatorLine = radiatorLine;
+        result.radiatorLineName = radiatorLine === 'classic22_500' ? 'Prado Classic 22, H=500 мм' :
+                                   radiatorLine === 'classic33_500' ? 'Prado Classic 33, H=500 мм' :
+                                   'Смешанный подбор 22/33';
+
+        result.radiators = totalRadiators;
+        result.radiatorsPerApt = radiatorsPerApt;
+        result.installedPowerKW = Math.round(installedPower);
+        result.heatLoadKW = heatLoadKW;
+        // Защита от деления на 0
+        result.reservePercent = heatLoadKW > 0 ? Math.round((installedPower / heatLoadKW - 1) * 100) : 0;
+
+        // Общая мощность радиаторов для контроля
+        result.totalRadiatorsPowerKW = installedPower;
+
+        // Расчет коллекторов с учетом зон и стояков
+        result.collectors = {};
+        result.collectorDetails = []; // Детальная информация для отчета
+
+        for (let floor in sectionData.apartments) {
+            const aptCount = sectionData.apartments[floor];
+            if (aptCount > 0) {
+                const floorNum = parseInt(floor);
+
+                // Находим зону, к которой относится этаж
+                let risers = 2; // По умолчанию
+                if (sectionData.zones) {
+                    const zone = sectionData.zones.find(z => floorNum >= z.fromFloor && floorNum <= z.toFloor);
+                    if (zone) {
+                        risers = zone.risers.length;
+                    }
+                }
+
+                if (risers === 1) {
+                    // Один стояк = один коллектор на все квартиры этажа
+                    const key = `${aptCount} отводов`;
+                    result.collectors[key] = (result.collectors[key] || 0) + 1;
+
+                    result.collectorDetails.push({
+                        floor: floorNum,
+                        apartments: aptCount,
+                        risers: risers,
+                        collectors: [{
+                            count: 1,
+                            outputs: aptCount,
+                            description: `1 коллектор на ${aptCount} отводов`
+                        }]
+                    });
+                } else {
+                    // Несколько стояков = равномерно распределяем квартиры
+                    const aptsPerRiser = Math.floor(aptCount / risers);
+                    const remainingApts = aptCount % risers;
+
+                    const floorCollectors = [];
+                    let collectorCount = {};
+
+                    // Распределяем квартиры по стоякам
+                    for (let i = 0; i < risers; i++) {
+                        // Первые remainingApts стояков получают по +1 квартире
+                        const aptsForThisRiser = aptsPerRiser + (i < remainingApts ? 1 : 0);
+
+                        if (aptsForThisRiser > 0) {
+                            const key = `${aptsForThisRiser} отводов`;
+                            result.collectors[key] = (result.collectors[key] || 0) + 1;
+
+                            if (!collectorCount[aptsForThisRiser]) {
+                                collectorCount[aptsForThisRiser] = 0;
+                            }
+                            collectorCount[aptsForThisRiser]++;
+                        }
+                    }
+
+                    // Формируем описание коллекторов для этажа
+                    for (let outputs in collectorCount) {
+                        floorCollectors.push({
+                            count: collectorCount[outputs],
+                            outputs: parseInt(outputs),
+                            description: `${collectorCount[outputs]} коллектор${collectorCount[outputs] > 1 ? 'а' : ''} × ${outputs} отв.`
+                        });
+                    }
+
+                    result.collectorDetails.push({
+                        floor: floorNum,
+                        apartments: aptCount,
+                        risers: risers,
+                        collectors: floorCollectors
+                    });
+                }
+            }
+        }
+
+        // Подсчет общего количества коллекторов
+        result.totalCollectors = Object.values(result.collectors).reduce((sum, count) => sum + count, 0);
+
+        // Арматура (с учетом реального количества коллекторов)
+        result.valves = {
+            'Кран шаровой Ду32': result.totalCollectors * 4, // По 4 крана на коллектор
+            'Кран шаровой Ду15': result.apartments * 2,
+            'Балансировочный клапан': result.apartments,
+            'Воздухоотводчик': result.totalCollectors * 2, // По 2 на коллектор
+            'Теплосчетчик Ду20': result.apartments,
+            'Регулятор перепада': result.totalCollectors // По одному на коллектор
+        };
+
+        // Расчет длины труб для каждой зоны
+        result.zonesData = [];
+        if (sectionData.zones) {
+            sectionData.zones.forEach((zone, index) => {
+                // Считаем квартиры в зоне
+                let zoneApartments = 0;
+                for (let floor = zone.fromFloor; floor <= zone.toFloor; floor++) {
+                    if (sectionData.apartments[floor]) {
+                        zoneApartments += sectionData.apartments[floor];
+                    }
+                }
+
+                // Количество этажей в зоне
+                const floorsInZone = zone.toFloor - zone.fromFloor + 1;
+
+                // Рассчитываем высоту зоны с учетом первого этажа
+                let zoneHeight = 0;
+                if (zone.fromFloor === 1) {
+                    // Зона начинается с первого этажа
+                    // Высота первого этажа + высота остальных этажей
+                    zoneHeight = firstFloorHeight + (floorsInZone - 1) * floorHeight;
+                } else {
+                    // Зона начинается со второго этажа или выше
+                    zoneHeight = floorsInZone * floorHeight;
+                }
+
+                // Длина трубы = высота зоны × 2 (подача+обратка) × количество стояков
+                const pipeLength = zoneHeight * 2 * zone.risers.length;
+
+                // Группируем стояки по диаметрам для отображения
+                const diameterCounts = {};
+                zone.risers.forEach(riser => {
+                    diameterCounts[riser.diameter] = (diameterCounts[riser.diameter] || 0) + 1;
+                });
+                const pipesInfo = Object.entries(diameterCounts)
+                    .map(([d, count]) => count > 1 ? `${count}×${d}` : d)
+                    .join(', ');
+
+                result.zonesData.push({
+                    id: zone.id,
+                    fromFloor: zone.fromFloor,
+                    toFloor: zone.toFloor,
+                    risersCount: zone.risers.length,
+                    risers: zone.risers,
+                    pipesInfo: pipesInfo,
+                    apartments: zoneApartments,
+                    floorsCount: floorsInZone,
+                    pipeLength: Math.round(pipeLength * 10) / 10  // Округляем до 1 знака после запятой
+                });
+            });
+        }
+
+        // Расчет сильфонных компенсаторов
+        // Учитываем высоту первого этажа
+        const buildingHeight = firstFloorHeight + (sectionData.floors - 1) * floorHeight;
+        result.compensators = calculateCompensators(result.steelPipes, buildingHeight, result.risers);
+
+        // Расчет тепловой изоляции
+        result.insulation = calculateInsulation(result.steelPipes, result.plasticPipes);
+
+        return result;
+    }
+
+    // Расчет тепловой изоляции
+    function calculateInsulation(steelPipes, plasticPipes) {
+        const insulation = {
+            steel: {},      // Изоляция для стальных труб
+            plastic: {},    // Изоляция для пластиковых труб
+            total: 0
+        };
+
+        // Изоляция для стальных труб (метр в метр)
+        for (let diameter in steelPipes) {
+            const length = steelPipes[diameter];
+            insulation.steel[diameter] = length;
+            insulation.total += length;
+        }
+
+        // Изоляция для пластиковых труб (метр в метр)
+        for (let pipeType in plasticPipes) {
+            const length = plasticPipes[pipeType];
+            insulation.plastic[pipeType] = length;
+            insulation.total += length;
+        }
+
+        return insulation;
+    }
+
+    // Расчет сильфонных компенсаторов
+    function calculateCompensators(steelPipes, buildingHeight, risersCount) {
+        const compensators = {};
+        let totalCompensators = 0;
+        const recommendations = [];
+
+        // Определяем максимальное расстояние между компенсаторами по диаметру
+        const maxDistanceByDiameter = {
+            'Ду 15': {minLength: 30, maxDistance: 22.5, dnSize: 'DN15'},
+            'Ду 20': {minLength: 30, maxDistance: 22.5, dnSize: 'DN20'},
+            'Ду 25': {minLength: 30, maxDistance: 22.5, dnSize: 'DN25'},
+            'Ду 32': {minLength: 25, maxDistance: 22.5, dnSize: 'DN32'},
+            'Ду 40': {minLength: 25, maxDistance: 22.5, dnSize: 'DN40'},
+            'Ду 50': {minLength: 25, maxDistance: 22.5, dnSize: 'DN50'},
+            'Ду 65': {minLength: 20, maxDistance: 22.5, dnSize: 'DN65'},
+            'Ду 80': {minLength: 20, maxDistance: 22.5, dnSize: 'DN80'},
+            'Ду 100': {minLength: 15, maxDistance: 22.5, dnSize: 'DN100'},
+            'Ду 125': {minLength: 15, maxDistance: 22.5, dnSize: 'DN125'},
+            'Ду 150': {minLength: 15, maxDistance: 22.5, dnSize: 'DN150'}
+        };
+
+        // Перебираем все диаметры стальных труб
+        for (let diameter in steelPipes) {
+            const pipeLength = steelPipes[diameter];
+            const params = maxDistanceByDiameter[diameter];
+
+            if (!params) continue;
+
+            // Длина одного вертикального стояка (делим на 2, т.к. подача+обратка, и на количество стояков)
+            const riserLength = pipeLength / 2 / risersCount;
+
+            // Проверяем необходимость компенсаторов
+            if (riserLength <= params.minLength) {
+                continue; // Компенсаторы не требуются
+            }
+
+            // Расчет количества компенсаторов
+            let count = Math.ceil(riserLength / params.maxDistance);
+
+            // Минимум 2 компенсатора на систему (для симметрии)
+            if (count === 1) count = 2;
+
+            const dnSize = params.dnSize;
+
+            // Суммируем компенсаторы одного типа
+            if (!compensators[dnSize]) {
+                compensators[dnSize] = 0;
+            }
+            compensators[dnSize] += count * risersCount; // умножаем на количество стояков
+            totalCompensators += count * risersCount;
+
+            // Рекомендации по установке
+            const floorsPerCompensator = Math.floor(buildingHeight / params.maxDistance / 3.3); // делим на среднюю высоту этажа
+            recommendations.push({
+                diameter: diameter,
+                dnSize: dnSize,
+                count: count * risersCount,
+                interval: `Через ${floorsPerCompensator} этажей (каждые ${params.maxDistance.toFixed(1)} м)`,
+                riserLength: riserLength.toFixed(1)
+            });
+        }
+
+        return {
+            compensators: compensators,
+            total: totalCompensators,
+            recommendations: recommendations
+        };
+    }
+
+    // Сводный расчет
+    function calculateSummary(results) {
+        const summary = {
+            steelPipes: {},
+            plasticPipes: {},
+            radiators: 0,
+            radiatorsByType: {},
+            collectors: {},
+            valves: {},
+            compensators: {},
+            totalCompensators: 0,
+            compensatorRecommendations: [],
+            insulation: {
+                steel: {},
+                plastic: {},
+                total: 0
+            },
+            totalInstalledPowerKW: 0,
+            totalHeatLoadKW: 0
+        };
+
+        // Суммируем по всем секциям
+        for (let s in results.sections) {
+            const section = results.sections[s];
+
+            // Трубы стальные
+            for (let pipe in section.steelPipes) {
+                summary.steelPipes[pipe] = (summary.steelPipes[pipe] || 0) + section.steelPipes[pipe];
+            }
+
+            // Трубы пластиковые
+            for (let pipe in section.plasticPipes) {
+                summary.plasticPipes[pipe] = (summary.plasticPipes[pipe] || 0) + section.plasticPipes[pipe];
+            }
+
+            // Радиаторы
+            summary.radiators += section.radiators;
+
+            // Радиаторы по типам
+            for (let type in section.radiatorsByType) {
+                summary.radiatorsByType[type] = (summary.radiatorsByType[type] || 0) + section.radiatorsByType[type];
+            }
+
+            // Детальная информация о моделях Prado
+            if (section.radiatorsPradoDetails) {
+                if (!summary.radiatorsPradoDetails) {
+                    summary.radiatorsPradoDetails = {};
+                }
+                for (let radId in section.radiatorsPradoDetails) {
+                    const rad = section.radiatorsPradoDetails[radId];
+                    if (!summary.radiatorsPradoDetails[radId]) {
+                        summary.radiatorsPradoDetails[radId] = {
+                            ...rad,
+                            count: 0,
+                            totalPower: 0
+                        };
+                    }
+                    summary.radiatorsPradoDetails[radId].count += rad.count;
+                    summary.radiatorsPradoDetails[radId].totalPower += rad.totalPower;
+                }
+            }
+
+            // Сохраняем линейку радиаторов (берём от первой секции)
+            if (section.radiatorLineName && !summary.radiatorLineName) {
+                summary.radiatorLineName = section.radiatorLineName;
+                summary.radiatorLine = section.radiatorLine;
+            }
+
+            // Мощности
+            summary.totalInstalledPowerKW += section.installedPowerKW;
+            summary.totalHeatLoadKW += section.heatLoadKW;
+
+            // Коллекторы
+            for (let coll in section.collectors) {
+                summary.collectors[coll] = (summary.collectors[coll] || 0) + section.collectors[coll];
+            }
+
+            // Арматура
+            for (let valve in section.valves) {
+                summary.valves[valve] = (summary.valves[valve] || 0) + section.valves[valve];
+            }
+
+            // Компенсаторы
+            if (section.compensators) {
+                for (let comp in section.compensators.compensators) {
+                    summary.compensators[comp] = (summary.compensators[comp] || 0) + section.compensators.compensators[comp];
+                }
+                summary.totalCompensators += section.compensators.total;
+
+                // Добавляем рекомендации с указанием секции
+                section.compensators.recommendations.forEach(rec => {
+                    summary.compensatorRecommendations.push({
+                        ...rec,
+                        section: s
+                    });
+                });
+            }
+
+            // Тепловая изоляция
+            if (section.insulation) {
+                // Изоляция для стальных труб
+                for (let diameter in section.insulation.steel) {
+                    summary.insulation.steel[diameter] = (summary.insulation.steel[diameter] || 0) + section.insulation.steel[diameter];
+                }
+                // Изоляция для пластиковых труб
+                for (let pipeType in section.insulation.plastic) {
+                    summary.insulation.plastic[pipeType] = (summary.insulation.plastic[pipeType] || 0) + section.insulation.plastic[pipeType];
+                }
+                summary.insulation.total += section.insulation.total;
+            }
+        }
+
+        // Расчет общего запаса мощности (защита от деления на 0)
+        summary.reservePercent = summary.totalHeatLoadKW > 0
+            ? Math.round((summary.totalInstalledPowerKW / summary.totalHeatLoadKW - 1) * 100)
+            : 0;
+
+        return summary;
+    }
+
+    // Экспорт в Excel
+    let currentResults = null; // Сохраняем текущие результаты для экспорта
+
+    // Отображение результатов
+    function displayResults(results) {
+        console.log('displayResults: started', results);
+        currentResults = results; // Сохраняем для экспорта
+
+        const resultsDiv = document.getElementById('results');
+        const contentDiv = document.getElementById('resultsContent');
+        console.log('displayResults: elements', resultsDiv, contentDiv);
+
+        let html = '';
+
+        // Сводная информация
+        html += `
+                <div class="summary-box">
+                    <h3>📊 Сводная информация по проекту</h3>
+                    <div class="summary-grid">
+                        <div class="summary-item">
+                            <div class="value">${results.total.apartments}</div>
+                            <div class="label">Всего квартир</div>
+                        </div>
+                        <div class="summary-item">
+                            <div class="value">${Object.keys(sectionsData).length}</div>
+                            <div class="label">Секций</div>
+                        </div>
+                        <div class="summary-item">
+                            <div class="value">${results.total.risers}</div>
+                            <div class="label">Стояков</div>
+                        </div>
+                        <div class="summary-item">
+                            <div class="value">${results.total.heatLoad}</div>
+                            <div class="label">Гкал/час</div>
+                        </div>
+                    </div>
+                    <div style="margin-top: 15px; padding: 10px 15px; background: linear-gradient(135deg, #e3f2fd, #bbdefb); border-radius: 8px; border-left: 4px solid #1976d2;">
+                        <span style="color: #1565c0;">🪟 <strong>Параметры окон:</strong></span>
+                        ${globalWindowsParams.windowsCount} шт × ${globalWindowsParams.windowArea.toFixed(2)} м² =
+                        <strong>${(globalWindowsParams.windowsCount * globalWindowsParams.windowArea).toFixed(2)} м²</strong> на квартиру |
+                        Стеклопакет: <strong>${globalWindowsParams.windowType === '2x' ? 'двухкамерный' : (globalWindowsParams.windowType === '3x' ? 'трёхкамерный' : 'энергосберегающий')}</strong>
+                    </div>
+                </div>
+            `;
+
+        // Таблица тепловых нагрузок по этажам
+        const modeText = results.total.loadMode === 'apts_only' ? 'только квартиры' : 'квартиры + МОП';
+        html += `
+            <div class="result-card" style="margin-bottom: 30px; border-left: 5px solid #e91e63;">
+                <h3 style="color: #ad1457;">🔥 Тепловые нагрузки по этажам</h3>
+                <p style="margin-bottom: 15px; color: #666;">
+                    <strong>q<sub>spec</sub> = ${results.total.q_spec.toFixed(1)} Вт/м²</strong> |
+                    Режим: <strong>${modeText}</strong> |
+                    S<sub>расч</sub> = ${results.total.S_calc_total.toFixed(1)} м²
+                </p>
+                <div style="max-height: 400px; overflow-y: auto;">
+                    <table style="font-size: 13px; background: #fff5f8;">
+                        <thead>
+                            <tr>
+                                <th style="position: sticky; top: 0; background: linear-gradient(135deg, #ad1457, #e91e63);">Этаж</th>
+                                ${Object.keys(sectionsData).map(s => `
+                                    <th colspan="3" style="position: sticky; top: 0; background: linear-gradient(135deg, #ad1457, #e91e63); text-align: center;">Секция ${s}</th>
+                                `).join('')}
+                            </tr>
+                            <tr style="background: #fce4ec;">
+                                <th></th>
+                                ${Object.keys(sectionsData).map(() => `
+                                    <th style="font-size: 11px; padding: 5px;">S<sub>кв</sub>, м²</th>
+                                    <th style="font-size: 11px; padding: 5px;">S<sub>расч</sub>, м²</th>
+                                    <th style="font-size: 11px; padding: 5px; background: #f8bbd9;">Q<sub>floor</sub>, Вт</th>
+                                `).join('')}
+                            </tr>
+                        </thead>
+                        <tbody>
+        `;
+
+        // Определяем максимальное количество этажей
+        let maxFloors = 0;
+        for (let s in sectionsData) {
+            maxFloors = Math.max(maxFloors, sectionsData[s].floors || 0);
+        }
+
+        // Выводим строки по этажам (от верхнего к нижнему)
+        for (let floor = maxFloors; floor >= 1; floor--) {
+            html += `<tr>`;
+            html += `<td style="font-weight: bold; background: #fce4ec;">${floor}</td>`;
+
+            for (let s in sectionsData) {
+                const sectionFloors = sectionsData[s].floors || 0;
+                if (floor <= sectionFloors) {
+                    const floorArea = sectionsData[s].floorAreas?.[floor] || 0;
+                    const mopArea = sectionsData[s].mopAreas?.[floor] || 0;
+                    const S_floor = results.total.loadMode === 'apts_only' ? floorArea : floorArea + mopArea;
+                    const Q_floor = sectionsData[s].floorLoads?.[floor] || 0;
+
+                    html += `
+                        <td style="text-align: right;">${floorArea.toFixed(1)}</td>
+                        <td style="text-align: right;">${S_floor.toFixed(1)}</td>
+                        <td style="text-align: right; font-weight: bold; background: #f8bbd9; color: #880e4f;">${Q_floor.toFixed(0)}</td>
+                    `;
+                } else {
+                    html += `<td colspan="3" style="background: #f5f5f5; text-align: center;">—</td>`;
+                }
+            }
+            html += `</tr>`;
+        }
+
+        // Итоговая строка
+        html += `<tr style="background: #e91e63; color: white; font-weight: bold;">`;
+        html += `<td>ИТОГО</td>`;
+        for (let s in sectionsData) {
+            let sectionAptsArea = 0;
+            let sectionCalcArea = 0;
+            let sectionQTotal = 0;
+
+            for (let floor in sectionsData[s].floorAreas) {
+                const floorArea = sectionsData[s].floorAreas[floor] || 0;
+                const mopArea = sectionsData[s].mopAreas?.[floor] || 0;
+                sectionAptsArea += floorArea;
+                sectionCalcArea += results.total.loadMode === 'apts_only' ? floorArea : floorArea + mopArea;
+                sectionQTotal += sectionsData[s].floorLoads?.[floor] || 0;
+            }
+
+            html += `
+                <td style="text-align: right;">${sectionAptsArea.toFixed(1)}</td>
+                <td style="text-align: right;">${sectionCalcArea.toFixed(1)}</td>
+                <td style="text-align: right;">${(sectionQTotal / 1000).toFixed(2)} кВт</td>
+            `;
+        }
+        html += `</tr>`;
+
+        html += `
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+
+        // Результаты по секциям
+        html += '<div class="results-grid">';
+
+        for (let s in results.sections) {
+            const section = results.sections[s];
+            // Оконный коэффициент для отображения
+            const windowFactorDisplay = section.windowFactor ? section.windowFactor.toFixed(2) : '1.00';
+            const windowTypeNames = { '2x': 'двухкам.', '3x': 'трёхкам.', 'energy': 'энергосб.' };
+            const windowTypeName = windowTypeNames[globalWindowsParams.windowType] || globalWindowsParams.windowType;
+
+            html += `
+                    <div class="result-card">
+                        <h3>Секция ${s}</h3>
+                        <p><strong>Квартир:</strong> ${section.apartments} |
+                           <strong>Этажей:</strong> ${section.floors} |
+                           <strong>Стояков:</strong> ${section.risers} шт |
+                           <strong>Зон:</strong> ${section.zonesData ? section.zonesData.length : 0}</p>
+                        <p><strong>Нагрузка:</strong> ${section.heatLoad.toFixed(3)} Гкал/ч |
+                           <strong>Расход:</strong> ${section.flowRate.toFixed(1)} м³/ч</p>
+                        <p style="color: #1565c0; background: #e3f2fd; padding: 5px 10px; border-radius: 5px; margin: 5px 0;">
+                           🪟 <strong>Оконный коэфф. k<sub>win</sub>:</strong> ${windowFactorDisplay}
+                           (${globalWindowsParams.windowsCount} окон × ${globalWindowsParams.windowArea.toFixed(2)} м², ${windowTypeName})
+                        </p>
+
+                        ${section.zonesData && section.zonesData.length > 0 ? `
+                        <h4 style="margin-top: 15px; color: #1e3c72;">🏗️ Зоны стояков</h4>
+                        <table style="background: #f0f4f8; font-size: 13px;">
+                            <tr>
+                                <th>Зона</th>
+                                <th>Этажи</th>
+                                <th>Стояков</th>
+                                <th>Диаметр</th>
+                                <th>Квартир</th>
+                                <th>Длина трубы</th>
+                            </tr>
+                            ${section.zonesData.map((zone, idx) => `
+                                <tr>
+                                    <td><strong>Зона ${idx + 1}</strong></td>
+                                    <td>${zone.fromFloor}-${zone.toFloor} (${zone.floorsCount} эт.)</td>
+                                    <td>${zone.risersCount}</td>
+                                    <td><strong>${zone.pipesInfo}</strong></td>
+                                    <td>${zone.apartments}</td>
+                                    <td style="background: #e3f2fd;"><strong>${zone.pipeLength} м</strong><br><span style="font-size: 11px; color: #666;">(подача + обратка)</span></td>
+                                </tr>
+                            `).join('')}
+                        </table>
+                        ` : ''}
+
+                        <table>
+                            <tr>
+                                <th colspan="2">Основные материалы</th>
+                            </tr>
+                            <tr>
+                                <td>Радиаторы</td>
+                                <td><strong>${section.radiators} шт</strong></td>
+                            </tr>
+                            <tr>
+                                <td>Всего коллекторов</td>
+                                <td><strong>${section.totalCollectors} шт</strong></td>
+                            </tr>
+                            <tr>
+                                <td>Теплосчетчики</td>
+                                <td><strong>${section.valves['Теплосчетчик Ду20']} шт</strong></td>
+                            </tr>
+                            <tr>
+                                <td>PE-Xa 16×2.2</td>
+                                <td><strong>${section.plasticPipes['PE-Xa 16×2.2']} м</strong></td>
+                            </tr>
+                            <tr>
+                                <td>PE-Xa 20×2.8</td>
+                                <td><strong>${section.plasticPipes['PE-Xa 20×2.8']} м</strong></td>
+                            </tr>
+                        </table>
+
+                        <h4 style="margin-top: 15px; color: #1e3c72;">📋 Распределение коллекторов по этажам</h4>
+                        <table style="background: #f8f9fa; font-size: 13px;">
+                            <tr>
+                                <th>Этаж</th>
+                                <th>Квартир</th>
+                                <th>Зона/Стояки</th>
+                                <th>Коллекторы</th>
+                            </tr>
+                            ${section.collectorDetails.map(detail => {
+                // Определяем зону для этого этажа
+                const floorZone = section.zonesData ? section.zonesData.find(z =>
+                    detail.floor >= z.fromFloor && detail.floor <= z.toFloor
+                ) : null;
+
+                const zoneInfo = floorZone ?
+                    `Зона ${section.zonesData.indexOf(floorZone) + 1}<br>${floorZone.pipesInfo}` :
+                    `${detail.risers} шт`;
+
+                return `
+                                <tr>
+                                    <td><strong>${detail.floor}</strong></td>
+                                    <td>${detail.apartments}</td>
+                                    <td style="font-size: 11px;">${zoneInfo}</td>
+                                    <td>${detail.collectors.map(c => c.description).join('<br>')}</td>
+                                </tr>
+                                `;
+            }).join('')}
+                        </table>
+
+                        <h4 style="margin-top: 15px; color: #1e3c72;">📦 Спецификация коллекторов</h4>
+                        <table style="background: #fffbf0;">
+                            <tr>
+                                <th>Тип коллектора</th>
+                                <th>Количество</th>
+                            </tr>
+                            ${Object.entries(section.collectors).map(([type, count]) => `
+                                <tr>
+                                    <td>Коллектор на ${type}</td>
+                                    <td><strong style="color: #2a5298; font-size: 16px;">${count} шт</strong></td>
+                                </tr>
+                            `).join('')}
+                            <tr style="background: #e3f2fd; font-weight: bold;">
+                                <td>ИТОГО коллекторов</td>
+                                <td><strong style="color: #1e3c72; font-size: 18px;">${section.totalCollectors} шт</strong></td>
+                            </tr>
+                        </table>
+
+                        <h4 style="margin-top: 15px; color: #1e3c72;">🔥 Радиаторы Prado</h4>
+                        ${section.radiatorLineName ? `<p style="margin-bottom: 8px; color: #e65100; font-size: 12px;"><strong>Линейка:</strong> ${section.radiatorLineName}</p>` : ''}
+                        <table style="background: #fff5f5; font-size: 13px;">
+                            <tr>
+                                <th>Модель Prado</th>
+                                <th>Кол-во</th>
+                                <th>%</th>
+                            </tr>
+                            ${Object.entries(section.radiatorsByType).map(([type, count]) => `
+                                <tr>
+                                    <td style="font-size: 11px;">${type}</td>
+                                    <td><strong>${count} шт</strong></td>
+                                    <td>${((count / section.radiators) * 100).toFixed(1)}%</td>
+                                </tr>
+                            `).join('')}
+                            <tr style="background: #ffe3e3; font-weight: bold;">
+                                <td>ИТОГО</td>
+                                <td><strong style="color: #1e3c72; font-size: 16px;">${section.radiators} шт</strong></td>
+                                <td>100%</td>
+                            </tr>
+                        </table>
+
+                        ${section.compensators && section.compensators.total > 0 ? `
+                        <h4 style="margin-top: 15px; color: #1e3c72;">⚙️ Сильфонные компенсаторы</h4>
+                        <table style="background: #fffacd; font-size: 13px;">
+                            <tr>
+                                <th>Типоразмер</th>
+                                <th>Количество</th>
+                            </tr>
+                            ${Object.entries(section.compensators.compensators).map(([type, count]) => `
+                                <tr>
+                                    <td>Компенсатор сильфонный ${type}</td>
+                                    <td><strong>${count} шт</strong></td>
+                                </tr>
+                            `).join('')}
+                            <tr style="background: #ffe4b5; font-weight: bold;">
+                                <td>ИТОГО компенсаторов</td>
+                                <td><strong style="color: #1e3c72; font-size: 18px;">${section.compensators.total} шт</strong></td>
+                            </tr>
+                        </table>
+                        ` : ''}
+
+                        ${section.insulation ? `
+                        <h4 style="margin-top: 15px; color: #1e3c72;">🛡️ Тепловая изоляция</h4>
+                        <table style="background: #f0f8ff; font-size: 13px;">
+                            <tr>
+                                <th>Диаметр/Типоразмер</th>
+                                <th>Длина, м</th>
+                            </tr>
+                            ${Object.keys(section.insulation.steel).length > 0 ? `
+                                <tr style="background: #e6f3ff;">
+                                    <td colspan="2"><strong>Изоляция для стальных труб</strong></td>
+                                </tr>
+                                ${Object.entries(section.insulation.steel).map(([diameter, length]) => `
+                                    <tr>
+                                        <td>Изоляция ${diameter}</td>
+                                        <td><strong>${length} м</strong></td>
+                                    </tr>
+                                `).join('')}
+                            ` : ''}
+                            ${Object.keys(section.insulation.plastic).length > 0 ? `
+                                <tr style="background: #e6f3ff;">
+                                    <td colspan="2"><strong>Изоляция для пластиковых труб</strong></td>
+                                </tr>
+                                ${Object.entries(section.insulation.plastic).map(([pipeType, length]) => `
+                                    <tr>
+                                        <td>Изоляция ${pipeType}</td>
+                                        <td><strong>${length} м</strong></td>
+                                    </tr>
+                                `).join('')}
+                            ` : ''}
+                            <tr style="background: #b3d9ff; font-weight: bold;">
+                                <td>ИТОГО изоляции</td>
+                                <td><strong style="color: #1e3c72; font-size: 18px;">${section.insulation.total} м</strong></td>
+                            </tr>
+                        </table>
+                        ` : ''}
+
+                        <div style="margin-top: 10px; padding: 10px; background: #e8f5e9; border-radius: 8px; border-left: 4px solid #4caf50;">
+                            <p><strong>📊 Характеристики системы отопления:</strong></p>
+                            <p>• Радиаторов на квартиру: <strong>${section.radiatorsPerApt}</strong> шт</p>
+                            <p>• Тепловая нагрузка: <strong>${section.heatLoadKW.toFixed(0)}</strong> кВт</p>
+                            <p>• Установленная мощность: <strong>${section.installedPowerKW}</strong> кВт</p>
+                            <p>• Запас мощности: <strong style="color: ${section.reservePercent > 0 ? '#4caf50' : '#f44336'};">${section.reservePercent > 0 ? '+' : ''}${section.reservePercent}%</strong></p>
+                        </div>
+                    </div>
+                `;
+        }
+
+        html += '</div>';
+
+        // Сводная спецификация
+        html += `
+                <div class="result-card" style="margin-top: 30px;">
+                    <h3>📦 Сводная спецификация материалов</h3>
+
+                    <h4 style="margin-top: 20px; color: #1e3c72;">Стальные трубы</h4>
+                    <table>
+                        <tr>
+                            <th>Диаметр</th>
+                            <th>Длина, м</th>
+                            <th>С запасом 15%</th>
+                        </tr>
+            `;
+
+        for (let pipe in results.summary.steelPipes) {
+            const length = results.summary.steelPipes[pipe];
+            html += `
+                    <tr>
+                        <td>${pipe}</td>
+                        <td>${length}</td>
+                        <td><strong>${Math.round(length * 1.15)}</strong></td>
+                    </tr>
+                `;
+        }
+
+        html += `
+                    </table>
+
+                    <h4 style="margin-top: 20px; color: #1e3c72;">Полимерные трубы</h4>
+                    <table>
+                        <tr>
+                            <th>Типоразмер</th>
+                            <th>Общая длина, м</th>
+                        </tr>
+            `;
+
+        for (let pipe in results.summary.plasticPipes) {
+            html += `
+                    <tr>
+                        <td>${pipe}</td>
+                        <td><strong>${results.summary.plasticPipes[pipe]}</strong></td>
+                    </tr>
+                `;
+        }
+
+        html += `
+                    </table>
+
+                    <h4 style="margin-top: 20px; color: #1e3c72;">🔥 Радиаторы отопления Prado - детализация</h4>
+                    ${results.summary.radiatorLineName ? `
+                    <div style="margin-bottom: 15px; padding: 12px; background: linear-gradient(135deg, #fff3e0, #ffe0b2); border-radius: 8px; border-left: 4px solid #ff9800;">
+                        <strong style="color: #e65100;">📋 Выбранная линейка:</strong> ${results.summary.radiatorLineName}
+                    </div>
+                    ` : ''}
+                    <table style="background: #fff5f5;">
+                        <tr>
+                            <th>Модель Prado</th>
+                            <th>Количество</th>
+                            <th>Мощность, кВт</th>
+                            <th>% от общего</th>
+                        </tr>
+                        ${Object.entries(results.summary.radiatorsByType).map(([type, count]) => `
+                            <tr>
+                                <td>${type}</td>
+                                <td><strong>${count} шт</strong></td>
+                                <td>${results.summary.radiatorsPradoDetails ?
+                                    (Object.values(results.summary.radiatorsPradoDetails).find(r => type.includes(r.id))?.power?.toFixed(2) || '—')
+                                    : '—'} кВт/шт</td>
+                                <td>${((count / results.summary.radiators) * 100).toFixed(1)}%</td>
+                            </tr>
+                        `).join('')}
+                        <tr style="background: #ffe3e3; font-weight: bold; font-size: 16px;">
+                            <td>ИТОГО радиаторов</td>
+                            <td><strong style="color: #1e3c72;">${results.summary.radiators} шт</strong></td>
+                            <td><strong>${results.summary.totalInstalledPowerKW} кВт</strong></td>
+                            <td>100%</td>
+                        </tr>
+                    </table>
+
+                    <div style="margin-top: 15px; padding: 15px; background: linear-gradient(135deg, #e8f5e9, #c8e6c9); border-radius: 10px; border-left: 5px solid #4caf50;">
+                        <h4 style="color: #2e7d32; margin-bottom: 10px;">📊 Общие характеристики системы отопления</h4>
+                        <p style="margin: 5px 0;">• Общая тепловая нагрузка: <strong>${results.summary.totalHeatLoadKW.toFixed(0)} кВт</strong> (${(results.summary.totalHeatLoadKW / 1163).toFixed(3)} Гкал/ч)</p>
+                        <p style="margin: 5px 0;">• Установленная мощность радиаторов: <strong>${results.summary.totalInstalledPowerKW} кВт</strong></p>
+                        <p style="margin: 5px 0;">• Общий запас мощности: <strong style="color: ${results.summary.reservePercent >= 0 ? '#4caf50' : '#f44336'};">${results.summary.reservePercent >= 0 ? '+' : ''}${results.summary.reservePercent}%</strong></p>
+                        <p style="margin: 5px 0;">• Среднее количество радиаторов на квартиру: <strong>3.4 шт</strong></p>
+                    </div>
+
+                    <h4 style="margin-top: 20px; color: #1e3c72;">Запорно-регулирующая арматура</h4>
+                    <table>
+                        <tr>
+                            <th>Наименование</th>
+                            <th>Количество</th>
+                        </tr>
+            `;
+
+        for (let valve in results.summary.valves) {
+            html += `
+                    <tr>
+                        <td>${valve}</td>
+                        <td><strong>${results.summary.valves[valve]} шт</strong></td>
+                    </tr>
+                `;
+        }
+
+        html += `
+                    </table>
+
+                    <h4 style="margin-top: 20px; color: #1e3c72;">Коллекторные узлы</h4>
+                    <table>
+                        <tr>
+                            <th>Тип коллектора</th>
+                            <th>Количество</th>
+                        </tr>
+            `;
+
+        for (let coll in results.summary.collectors) {
+            html += `
+                    <tr>
+                        <td>Коллектор на ${coll}</td>
+                        <td><strong>${results.summary.collectors[coll]} шт</strong></td>
+                    </tr>
+                `;
+        }
+
+        html += '</table>';
+
+        // Добавляем компенсаторы, если они есть
+        if (results.summary.totalCompensators > 0) {
+            html += `
+                    <h4 style="margin-top: 20px; color: #1e3c72;">⚙️ Сильфонные компенсаторы</h4>
+                    <table style="background: #fffacd;">
+                        <tr>
+                            <th>Типоразмер</th>
+                            <th>Количество</th>
+                        </tr>
+                `;
+
+            for (let comp in results.summary.compensators) {
+                html += `
+                        <tr>
+                            <td>Компенсатор сильфонный ${comp}</td>
+                            <td><strong>${results.summary.compensators[comp]} шт</strong></td>
+                        </tr>
+                    `;
+            }
+
+            html += `
+                        <tr style="background: #ffe4b5; font-weight: bold;">
+                            <td>ИТОГО компенсаторов</td>
+                            <td><strong style="color: #1e3c72;">${results.summary.totalCompensators} шт</strong></td>
+                        </tr>
+                    </table>
+                `;
+        }
+
+        // Добавляем тепловую изоляцию, если есть
+        if (results.summary.insulation && results.summary.insulation.total > 0) {
+            html += `
+                    <h4 style="margin-top: 20px; color: #1e3c72;">🛡️ Тепловая изоляция</h4>
+                    <table style="background: #f0f8ff;">
+                        <tr>
+                            <th>Диаметр/Типоразмер</th>
+                            <th>Длина, м</th>
+                        </tr>
+                `;
+
+            // Изоляция для стальных труб
+            if (Object.keys(results.summary.insulation.steel).length > 0) {
+                html += `
+                        <tr style="background: #e6f3ff; font-weight: bold;">
+                            <td colspan="2">Изоляция для стальных труб</td>
+                        </tr>
+                    `;
+                for (let diameter in results.summary.insulation.steel) {
+                    html += `
+                            <tr>
+                                <td>Изоляция ${diameter}</td>
+                                <td><strong>${results.summary.insulation.steel[diameter]} м</strong></td>
+                            </tr>
+                        `;
+                }
+            }
+
+            // Изоляция для пластиковых труб
+            if (Object.keys(results.summary.insulation.plastic).length > 0) {
+                html += `
+                        <tr style="background: #e6f3ff; font-weight: bold;">
+                            <td colspan="2">Изоляция для пластиковых труб</td>
+                        </tr>
+                    `;
+                for (let pipeType in results.summary.insulation.plastic) {
+                    html += `
+                            <tr>
+                                <td>Изоляция ${pipeType}</td>
+                                <td><strong>${results.summary.insulation.plastic[pipeType]} м</strong></td>
+                            </tr>
+                        `;
+                }
+            }
+
+            html += `
+                        <tr style="background: #b3d9ff; font-weight: bold;">
+                            <td>ИТОГО изоляции</td>
+                            <td><strong style="color: #1e3c72;">${results.summary.insulation.total} м</strong></td>
+                        </tr>
+                    </table>
+                `;
+        }
+
+        html += '</div>';
+
+        contentDiv.innerHTML = html;
+        resultsDiv.classList.remove('hidden');
+
+        console.log('displayResults: results displayed, hidden class removed');
+
+        // Прокрутка к результатам
+        resultsDiv.scrollIntoView({behavior: 'smooth'});
+
+        // Обновление спецификации мощностей (физический расчёт)
+        if (typeof onCalculationComplete === 'function') {
+            onCalculationComplete();
+        }
+    }
+
+    function exportToExcel() {
+        if (!currentResults) {
+            alert('Сначала выполните расчет!');
+            return;
+        }
+
+        const wb = XLSX.utils.book_new();
+
+        // Лист 1: Общая информация
+        const summaryData = [
+            ['РАСЧЕТ СИСТЕМЫ ОТОПЛЕНИЯ'],
+            [''],
+            ['Общие данные проекта'],
+            ['Всего квартир', currentResults.total.apartments],
+            ['Секций', Object.keys(sectionsData).length],
+            ['Стояков', currentResults.total.risers],
+            ['Тепловая нагрузка', currentResults.total.heatLoad + ' Гкал/час'],
+            [''],
+            ['Характеристики системы отопления'],
+            ['Общая тепловая нагрузка', currentResults.summary.totalHeatLoadKW.toFixed(0) + ' кВт'],
+            ['Установленная мощность радиаторов', currentResults.summary.totalInstalledPowerKW + ' кВт'],
+            ['Общий запас мощности', (currentResults.summary.reservePercent >= 0 ? '+' : '') + currentResults.summary.reservePercent + '%'],
+            ['Среднее количество радиаторов на квартиру', '3.4 шт']
+        ];
+        const ws1 = XLSX.utils.aoa_to_sheet(summaryData);
+        XLSX.utils.book_append_sheet(wb, ws1, 'Общая информация');
+
+        // Лист 2: Стальные трубы
+        const steelPipesData = [['Диаметр', 'Длина, м', 'С запасом 15%']];
+        for (let pipe in currentResults.summary.steelPipes) {
+            const length = currentResults.summary.steelPipes[pipe];
+            steelPipesData.push([pipe, length, Math.round(length * 1.15)]);
+        }
+        const ws2 = XLSX.utils.aoa_to_sheet(steelPipesData);
+        XLSX.utils.book_append_sheet(wb, ws2, 'Стальные трубы');
+
+        // Лист 3: Полимерные трубы
+        const plasticPipesData = [['Типоразмер', 'Длина, м']];
+        for (let pipe in currentResults.summary.plasticPipes) {
+            plasticPipesData.push([pipe, currentResults.summary.plasticPipes[pipe]]);
+        }
+        const ws3 = XLSX.utils.aoa_to_sheet(plasticPipesData);
+        XLSX.utils.book_append_sheet(wb, ws3, 'Полимерные трубы');
+
+        // Лист 4: Радиаторы Prado
+        const radiatorsData = [
+            ['РАДИАТОРЫ PRADO'],
+            [''],
+            ['Выбранная линейка', currentResults.summary.radiatorLineName || 'Не указана'],
+            [''],
+            ['Артикул Prado', 'Серия', 'Тип', 'Высота, мм', 'Длина, мм', 'Мощность, кВт', 'Количество, шт', '% от общего']
+        ];
+
+        // Если есть детальная информация о моделях Prado
+        if (currentResults.summary.radiatorsPradoDetails) {
+            for (let [radId, rad] of Object.entries(currentResults.summary.radiatorsPradoDetails)) {
+                radiatorsData.push([
+                    rad.id,
+                    rad.series,
+                    rad.type,
+                    rad.height,
+                    rad.length,
+                    rad.power,
+                    rad.count,
+                    ((rad.count / currentResults.summary.radiators) * 100).toFixed(1) + '%'
+                ]);
+            }
+        } else {
+            // Fallback для старого формата
+            for (let [type, count] of Object.entries(currentResults.summary.radiatorsByType)) {
+                radiatorsData.push([type, '', '', '', '', '', count, ((count / currentResults.summary.radiators) * 100).toFixed(1) + '%']);
+            }
+        }
+
+        radiatorsData.push(['']);
+        radiatorsData.push(['ИТОГО радиаторов', '', '', '', '', currentResults.summary.totalInstalledPowerKW + ' кВт', currentResults.summary.radiators, '100%']);
+        const ws4 = XLSX.utils.aoa_to_sheet(radiatorsData);
+        XLSX.utils.book_append_sheet(wb, ws4, 'Радиаторы Prado');
+
+        // Лист 5: Коллекторы
+        const collectorsData = [['Тип коллектора', 'Количество']];
+        for (let coll in currentResults.summary.collectors) {
+            collectorsData.push(['Коллектор на ' + coll, currentResults.summary.collectors[coll]]);
+        }
+        const ws5 = XLSX.utils.aoa_to_sheet(collectorsData);
+        XLSX.utils.book_append_sheet(wb, ws5, 'Коллекторы');
+
+        // Лист 6: Арматура
+        const valvesData = [['Наименование', 'Количество']];
+        for (let valve in currentResults.summary.valves) {
+            valvesData.push([valve, currentResults.summary.valves[valve]]);
+        }
+        const ws6 = XLSX.utils.aoa_to_sheet(valvesData);
+        XLSX.utils.book_append_sheet(wb, ws6, 'Арматура');
+
+        // Лист 7: Сильфонные компенсаторы (если есть)
+        if (currentResults.summary.totalCompensators > 0) {
+            const compensatorsData = [
+                ['Сильфонные компенсаторы'],
+                [''],
+                ['Типоразмер', 'Количество']
+            ];
+
+            for (let comp in currentResults.summary.compensators) {
+                compensatorsData.push(['Компенсатор сильфонный ' + comp, currentResults.summary.compensators[comp]]);
+            }
+
+            compensatorsData.push(['ИТОГО компенсаторов', currentResults.summary.totalCompensators]);
+
+            const ws7 = XLSX.utils.aoa_to_sheet(compensatorsData);
+            XLSX.utils.book_append_sheet(wb, ws7, 'Компенсаторы');
+        }
+
+        // Лист 8: Тепловая изоляция (если есть)
+        if (currentResults.summary.insulation && currentResults.summary.insulation.total > 0) {
+            const insulationData = [
+                ['Тепловая изоляция'],
+                [''],
+                ['Диаметр/Типоразмер', 'Длина, м']
+            ];
+
+            // Изоляция для стальных труб
+            if (Object.keys(currentResults.summary.insulation.steel).length > 0) {
+                insulationData.push(['Изоляция для стальных труб', '']);
+                for (let diameter in currentResults.summary.insulation.steel) {
+                    insulationData.push(['Изоляция ' + diameter, currentResults.summary.insulation.steel[diameter]]);
+                }
+            }
+
+            // Изоляция для пластиковых труб
+            if (Object.keys(currentResults.summary.insulation.plastic).length > 0) {
+                insulationData.push(['Изоляция для пластиковых труб', '']);
+                for (let pipeType in currentResults.summary.insulation.plastic) {
+                    insulationData.push(['Изоляция ' + pipeType, currentResults.summary.insulation.plastic[pipeType]]);
+                }
+            }
+
+            insulationData.push(['ИТОГО изоляции', currentResults.summary.insulation.total]);
+
+            const ws8 = XLSX.utils.aoa_to_sheet(insulationData);
+            XLSX.utils.book_append_sheet(wb, ws8, 'Изоляция');
+        }
+
+        // Листы для каждой секции
+        for (let s in currentResults.sections) {
+            const section = currentResults.sections[s];
+            const sectionData = [
+                ['Секция ' + s],
+                [''],
+                ['Основные параметры'],
+                ['Квартир', section.apartments],
+                ['Этажей', section.floors],
+                ['Стояков', section.risers],
+                ['Зон', section.zonesData ? section.zonesData.length : 0],
+                ['Тепловая нагрузка', section.heatLoad.toFixed(3) + ' Гкал/ч'],
+                ['Расход теплоносителя', section.flowRate.toFixed(1) + ' м³/ч'],
+                [''],
+            ];
+
+            // Зоны стояков
+            if (section.zonesData && section.zonesData.length > 0) {
+                sectionData.push(['Зоны стояков']);
+                sectionData.push(['Зона', 'Этажи', 'Стояков', 'Диаметр', 'Квартир', 'Длина трубы']);
+                section.zonesData.forEach((zone, idx) => {
+                    sectionData.push([
+                        'Зона ' + (idx + 1),
+                        zone.fromFloor + '-' + zone.toFloor + ' (' + zone.floorsCount + ' эт.)',
+                        zone.risersCount,
+                        zone.pipesInfo,
+                        zone.apartments,
+                        zone.pipeLength + ' м'
+                    ]);
+                });
+                sectionData.push(['']);
+            }
+
+            // Коллекторы
+            sectionData.push(['Коллекторы']);
+            sectionData.push(['Тип коллектора', 'Количество']);
+            for (let [type, count] of Object.entries(section.collectors)) {
+                sectionData.push(['Коллектор на ' + type, count]);
+            }
+            sectionData.push(['ИТОГО коллекторов', section.totalCollectors]);
+            sectionData.push(['']);
+
+            // Компенсаторы (если есть)
+            if (section.compensators && section.compensators.total > 0) {
+                sectionData.push(['Сильфонные компенсаторы']);
+                sectionData.push(['Типоразмер', 'Количество']);
+                for (let [type, count] of Object.entries(section.compensators.compensators)) {
+                    sectionData.push(['Компенсатор сильфонный ' + type, count]);
+                }
+                sectionData.push(['ИТОГО компенсаторов', section.compensators.total]);
+                sectionData.push(['']);
+            }
+
+            // Тепловая изоляция (если есть)
+            if (section.insulation && section.insulation.total > 0) {
+                sectionData.push(['Тепловая изоляция']);
+                sectionData.push(['Диаметр/Типоразмер', 'Длина, м']);
+
+                // Изоляция для стальных труб
+                if (Object.keys(section.insulation.steel).length > 0) {
+                    sectionData.push(['Изоляция для стальных труб', '']);
+                    for (let [diameter, length] of Object.entries(section.insulation.steel)) {
+                        sectionData.push(['Изоляция ' + diameter, length]);
+                    }
+                }
+
+                // Изоляция для пластиковых труб
+                if (Object.keys(section.insulation.plastic).length > 0) {
+                    sectionData.push(['Изоляция для пластиковых труб', '']);
+                    for (let [pipeType, length] of Object.entries(section.insulation.plastic)) {
+                        sectionData.push(['Изоляция ' + pipeType, length]);
+                    }
+                }
+
+                sectionData.push(['ИТОГО изоляции', section.insulation.total]);
+            }
+
+            const wsSection = XLSX.utils.aoa_to_sheet(sectionData);
+            XLSX.utils.book_append_sheet(wb, wsSection, 'Секция ' + s);
+        }
+
+        // Лист с данными квартир (если были загружены)
+        if (apartmentsDetailData && apartmentsDetailData.length > 0) {
+            const apartmentsData = [
+                ['ДАННЫЕ КВАРТИР'],
+                ['Загружено из файла: ' + (apartmentsFileName || 'не указан')],
+                [''],
+                ['№ квартиры', 'Секция', 'Этаж', 'Площадь, м²', 'Комнат']
+            ];
+
+            let totalArea = 0;
+            apartmentsDetailData.forEach(apt => {
+                apartmentsData.push([
+                    apt.number || '',
+                    apt.section || '',
+                    apt.floor || '',
+                    apt.area || 0,
+                    apt.rooms || ''
+                ]);
+                totalArea += apt.area || 0;
+            });
+
+            apartmentsData.push(['']);
+            apartmentsData.push(['ИТОГО квартир:', apartmentsDetailData.length, '', '', '']);
+            apartmentsData.push(['ИТОГО площадь:', '', '', totalArea.toFixed(1) + ' м²', '']);
+
+            const wsApartments = XLSX.utils.aoa_to_sheet(apartmentsData);
+            XLSX.utils.book_append_sheet(wb, wsApartments, 'Площади квартир');
+        }
+
+        // Сохранение файла
+        const date = new Date().toISOString().slice(0, 10);
+        XLSX.writeFile(wb, `Расчет_отопления_${date}.xlsx`);
+    }
+
+    // Загрузка данных из Excel для секции
+    function loadExcelForSection(sectionNum, input) {
+        const file = input.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            try {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, {type: 'array'});
+
+                // Берем первый лист
+                const sheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[sheetName];
+
+                // Конвертируем в JSON
+                const jsonData = XLSX.utils.sheet_to_json(worksheet, {header: 1});
+
+                if (jsonData.length < 2) {
+                    alert('Файл пустой или содержит только заголовки');
+                    return;
+                }
+
+                // Ищем заголовки (первая строка)
+                const headers = jsonData[0].map(h => String(h || '').toLowerCase().trim());
+
+                // Находим индексы нужных колонок
+                let floorCol = -1, sectionCol = -1, aptsCol = -1, areaCol = -1, mopCol = -1;
+
+                headers.forEach((header, idx) => {
+                    // Номер этажа - содержит "этаж", но не "площадь" и не "моп"
+                    if (header.includes('этаж') && !header.includes('площ') && !header.includes('моп')) {
+                        floorCol = idx;
+                    }
+                    // Номер секции
+                    if (header.includes('секц') || header.includes('section')) {
+                        sectionCol = idx;
+                    }
+                    // Количество квартир - содержит "количество" И "квартир", но НЕ содержит "площадь"
+                    if ((header.includes('количество') && header.includes('квартир') && !header.includes('площ')) ||
+                        (header.includes('кол-во') && header.includes('кв') && !header.includes('площ')) ||
+                        (header === 'количество квартир')) {
+                        aptsCol = idx;
+                    }
+                    // Площадь квартир - содержит "площадь" И ("квартир" или "кв")
+                    if ((header.includes('площ') && (header.includes('кварт') || header.includes(' кв'))) ||
+                        header.includes('s кв') ||
+                        (header.includes('общая') && header.includes('площадь') && !header.includes('моп'))) {
+                        areaCol = idx;
+                    }
+                    // Площадь МОП
+                    if (header.includes('моп') || (header.includes('мест') && header.includes('общ'))) {
+                        mopCol = idx;
+                    }
+                });
+
+                // Если колонки не найдены, пробуем по позиции
+                if (floorCol === -1) floorCol = 0;
+                if (aptsCol === -1) aptsCol = headers.findIndex(h => h.includes('количество')) !== -1 ?
+                    headers.findIndex(h => h.includes('количество')) : 2;
+                if (areaCol === -1) areaCol = 3;
+                if (mopCol === -1) mopCol = 4;
+
+                console.log('Найденные колонки:', {floorCol, sectionCol, aptsCol, areaCol, mopCol});
+                console.log('Заголовки:', headers);
+
+                // Собираем данные по этажам
+                const floorsData = {};
+                let maxFloor = 0;
+                let targetSection = sectionNum; // Секция для загрузки
+
+                for (let i = 1; i < jsonData.length; i++) {
+                    const row = jsonData[i];
+                    if (!row || row.length === 0) continue;
+
+                    // Если есть колонка секции, фильтруем по ней
+                    if (sectionCol !== -1 && row[sectionCol] !== undefined) {
+                        const rowSection = parseInt(row[sectionCol]);
+                        if (!isNaN(rowSection) && rowSection !== sectionNum) {
+                            continue; // Пропускаем данные других секций
+                        }
+                    }
+
+                    const floor = parseInt(row[floorCol]);
+                    if (isNaN(floor) || floor < 1) continue;
+
+                    const apts = parseInt(row[aptsCol]) || 0;
+                    const area = parseFloat(row[areaCol]) || 0;
+                    const mop = parseFloat(row[mopCol]) || 0;
+
+                    floorsData[floor] = {apts, area, mop};
+                    if (floor > maxFloor) maxFloor = floor;
+                }
+
+                if (maxFloor === 0) {
+                    alert('Не удалось найти данные по этажам в файле.\n\nУбедитесь, что файл содержит колонки:\n- Номер этажа\n- Количество квартир\n- Площадь квартир\n- Площадь МОП');
+                    return;
+                }
+
+                console.log('Загружено этажей:', maxFloor, floorsData);
+
+                // Обновляем количество этажей
+                document.getElementById(`floors_${sectionNum}`).value = maxFloor;
+                sectionsData[sectionNum].floors = maxFloor;
+
+                // Обновляем данные секции
+                sectionsData[sectionNum].apartments = {};
+                sectionsData[sectionNum].floorAreas = {};
+                sectionsData[sectionNum].mopAreas = {};
+
+                for (let floor = 1; floor <= maxFloor; floor++) {
+                    if (floorsData[floor]) {
+                        sectionsData[sectionNum].apartments[floor] = floorsData[floor].apts;
+                        sectionsData[sectionNum].floorAreas[floor] = floorsData[floor].area;
+                        sectionsData[sectionNum].mopAreas[floor] = floorsData[floor].mop;
+                    } else {
+                        // Значения по умолчанию для этажей без данных
+                        sectionsData[sectionNum].apartments[floor] = 0;
+                        sectionsData[sectionNum].floorAreas[floor] = 0;
+                        sectionsData[sectionNum].mopAreas[floor] = 15;
+                    }
+                }
+
+                // Обновляем зоны
+                if (sectionsData[sectionNum].zones) {
+                    sectionsData[sectionNum].zones.forEach(zone => {
+                        if (zone.toFloor > maxFloor) zone.toFloor = maxFloor;
+                        if (zone.fromFloor > maxFloor) zone.fromFloor = maxFloor;
+                    });
+                    renderZones(sectionNum);
+                }
+
+                // Перерисовываем этажи
+                updateFloors(sectionNum);
+
+                // Показываем сообщение об успехе
+                alert(`Данные загружены успешно!\n\nЭтажей: ${maxFloor}\nВсего квартир: ${Object.values(floorsData).reduce((sum, f) => sum + f.apts, 0)}\nОбщая площадь квартир: ${Object.values(floorsData).reduce((sum, f) => sum + f.area, 0).toFixed(1)} м²\nОбщая площадь МОП: ${Object.values(floorsData).reduce((sum, f) => sum + f.mop, 0).toFixed(1)} м²`);
+
+            } catch (error) {
+                console.error('Ошибка при чтении Excel:', error);
+                alert('Ошибка при чтении файла Excel:\n' + error.message);
+            }
+        };
+
+        reader.readAsArrayBuffer(file);
+        // Сбрасываем input для возможности повторной загрузки того же файла
+        input.value = '';
+    }
+
+    // Загрузка данных квартир из Excel (для блока "Площади квартир")
+    function loadApartmentsExcel(input) {
+        const file = input.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            try {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, {type: 'array'});
+
+                // Берем первый лист
+                const sheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[sheetName];
+
+                // Конвертируем в JSON
+                const jsonData = XLSX.utils.sheet_to_json(worksheet, {header: 1});
+
+                if (jsonData.length < 2) {
+                    alert('Файл пустой или содержит только заголовки');
+                    return;
+                }
+
+                // Ищем заголовки (первая строка)
+                const headers = jsonData[0].map(h => String(h || '').toLowerCase().trim());
+
+                // Находим индексы нужных колонок
+                let apartmentNumCol = -1, sectionCol = -1, floorCol = -1, areaCol = -1, roomsCol = -1;
+
+                headers.forEach((header, idx) => {
+                    // Номер квартиры
+                    if (header.includes('номер') && header.includes('кварт') || header === 'кв' || header === 'квартира' || header.includes('№ кв')) {
+                        apartmentNumCol = idx;
+                    }
+                    // Секция
+                    if (header.includes('секц') || header.includes('section') || header === 'секция') {
+                        sectionCol = idx;
+                    }
+                    // Этаж
+                    if (header.includes('этаж') && !header.includes('площ')) {
+                        floorCol = idx;
+                    }
+                    // Площадь
+                    if (header.includes('площ') || header.includes('s ') || header === 's' || header.includes('area')) {
+                        areaCol = idx;
+                    }
+                    // Количество комнат
+                    if (header.includes('комнат') || header.includes('к-во комнат') || header.includes('rooms') || header === 'комнаты') {
+                        roomsCol = idx;
+                    }
+                });
+
+                // Если колонки не найдены, пробуем по позиции
+                if (apartmentNumCol === -1) apartmentNumCol = 0;
+                if (areaCol === -1) areaCol = headers.length > 1 ? 1 : 0;
+
+                console.log('Квартиры - Найденные колонки:', {
+                    apartmentNumCol,
+                    sectionCol,
+                    floorCol,
+                    areaCol,
+                    roomsCol
+                });
+                console.log('Заголовки:', headers);
+
+                // Собираем данные по квартирам
+                apartmentsDetailData = [];
+                let totalArea = 0;
+
+                for (let i = 1; i < jsonData.length; i++) {
+                    const row = jsonData[i];
+                    if (!row || row.length === 0) continue;
+
+                    const apartmentNum = row[apartmentNumCol] !== undefined ? String(row[apartmentNumCol]) : '';
+                    const section = sectionCol !== -1 && row[sectionCol] !== undefined ? row[sectionCol] : '';
+                    const floor = floorCol !== -1 && row[floorCol] !== undefined ? parseInt(row[floorCol]) || '' : '';
+                    const area = parseFloat(row[areaCol]) || 0;
+                    const rooms = roomsCol !== -1 && row[roomsCol] !== undefined ? row[roomsCol] : '';
+
+                    if (area > 0 || apartmentNum) {
+                        apartmentsDetailData.push({
+                            number: apartmentNum,
+                            section: section,
+                            floor: floor,
+                            area: area,
+                            rooms: rooms
+                        });
+                        totalArea += area;
+                    }
+                }
+
+                if (apartmentsDetailData.length === 0) {
+                    alert('Не удалось найти данные по квартирам в файле.\n\nУбедитесь, что файл содержит колонки с площадью квартир.');
+                    return;
+                }
+
+                // Сохраняем имя файла
+                apartmentsFileName = file.name;
+
+                // Обновляем отображение
+                document.getElementById('totalApartmentsArea').textContent = totalArea.toFixed(1) + ' м²';
+                document.getElementById('totalApartmentsCount').textContent = apartmentsDetailData.length + ' шт';
+                document.getElementById('clearApartmentsBtn').style.display = 'inline-block';
+                document.getElementById('apartmentsFileInfo').style.display = 'block';
+                document.getElementById('apartmentsFileName').textContent = '📁 Файл: ' + apartmentsFileName + ' | Загружено ' + apartmentsDetailData.length + ' квартир';
+
+                console.log('Загружено квартир:', apartmentsDetailData.length, 'Общая площадь:', totalArea);
+
+                alert(`Данные квартир загружены успешно!\n\nКвартир: ${apartmentsDetailData.length}\nОбщая площадь: ${totalArea.toFixed(1)} м²`);
+
+            } catch (error) {
+                console.error('Ошибка при чтении Excel:', error);
+                alert('Ошибка при чтении файла Excel:\n' + error.message);
+            }
+        };
+
+        reader.readAsArrayBuffer(file);
+        input.value = '';
+    }
+
+    // Очистка данных квартир
+    function clearApartmentsData() {
+        apartmentsDetailData = [];
+        apartmentsFileName = '';
+        document.getElementById('totalApartmentsArea').textContent = '0 м²';
+        document.getElementById('totalApartmentsCount').textContent = '0 шт';
+        document.getElementById('clearApartmentsBtn').style.display = 'none';
+        document.getElementById('apartmentsFileInfo').style.display = 'none';
+        document.getElementById('apartmentsFileName').textContent = '';
+    }
+</script>
+</body>
+</html>
